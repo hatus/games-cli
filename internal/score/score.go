@@ -48,6 +48,7 @@ const (
 	isoLayout      = "2006-01-02T15:04:05.000Z"
 	insertAttempts = 5
 	openAttempts   = 10
+	busyTimeout    = 3 * time.Second
 )
 
 // DefaultPath é GAMES_CLI_DB, senão o arquivo no diretório de dados do XDG.
@@ -73,7 +74,7 @@ func OpenDB(path string) (*sql.DB, error) {
 	dsn := url.URL{
 		Scheme:   "file",
 		Path:     abs,
-		RawQuery: "_pragma=busy_timeout(3000)&_pragma=journal_mode(WAL)&_txlock=immediate",
+		RawQuery: fmt.Sprintf("_pragma=busy_timeout(%d)&_pragma=journal_mode(WAL)&_txlock=immediate", busyTimeout.Milliseconds()),
 	}
 	db, err := sql.Open("sqlite", dsn.String())
 	if err != nil {
@@ -87,13 +88,16 @@ func OpenDB(path string) (*sql.DB, error) {
 }
 
 // ping abre a conexão. A troca de um banco novo para WAL falha na hora com
-// SQLITE_BUSY, sem esperar o busy_timeout, se outra execução faz o mesmo.
+// SQLITE_BUSY, sem esperar o busy_timeout, se outra execução faz o mesmo: isso
+// se resolve repetindo. Um BUSY que já esperou o busy_timeout é um banco
+// trancado de verdade, e repetir só multiplicaria a espera.
 func ping(db *sql.DB) error {
+	start := time.Now()
 	for attempt := 1; ; attempt++ {
 		err := db.Ping()
 		sqliteErr, ok := errors.AsType[*sqlite.Error](err)
 		isBusy := ok && sqliteErr.Code()&0xff == sqlite3.SQLITE_BUSY
-		if !isBusy || attempt == openAttempts {
+		if !isBusy || attempt == openAttempts || time.Since(start) >= busyTimeout {
 			return err
 		}
 		time.Sleep(time.Duration(attempt) * 10 * time.Millisecond)

@@ -164,6 +164,40 @@ func TestConcurrentFirstOpen(t *testing.T) {
 	}
 }
 
+// Um banco sem WAL, trancado por outra conexão, faz a troca para WAL esperar o
+// busy_timeout (3 s) e falhar com SQLITE_BUSY. Isso não pode se repetir a cada
+// retentativa: a espera total fica perto de um busy_timeout, não de dez.
+func TestOpenLockedDatabaseWaitsOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "locked.db")
+	holder, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(DELETE)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Close() })
+	conn, err := holder.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if _, err := conn.ExecContext(t.Context(), "CREATE TABLE x (a)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(t.Context(), "BEGIN EXCLUSIVE"); err != nil {
+		t.Fatal(err)
+	}
+
+	start := time.Now()
+	db, err := OpenDB(path)
+	elapsed := time.Since(start)
+	if err == nil {
+		_ = db.Close()
+		t.Fatal("abriu um banco trancado")
+	}
+	if elapsed > 8*time.Second {
+		t.Errorf("esperou %v pelo banco trancado, esperava perto de 3 s: %v", elapsed, err)
+	}
+}
+
 func TestNewerDatabaseIsRefused(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "scores.db")
 	s := open(t, path)
