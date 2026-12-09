@@ -1,0 +1,143 @@
+package main
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/gdamore/tcell/v3"
+
+	"github.com/hatus/games-cli/internal/canvas"
+	"github.com/hatus/games-cli/internal/config"
+	"github.com/hatus/games-cli/internal/game"
+	"github.com/hatus/games-cli/internal/input"
+	"github.com/hatus/games-cli/internal/score"
+	"github.com/hatus/games-cli/internal/ui"
+)
+
+// play é o `games <nome>`.
+func (a *app) play(name string) int {
+	g, ok := a.games.find(name)
+	if !ok {
+		return a.unknownGame(name)
+	}
+	return a.onScreen(func(screen tcell.Screen) {
+		store := a.openStore()
+		defer func() { _ = store.Close() }()
+		a.playGame(g, store, screen)
+	})
+}
+
+// menu é o `games` sem argumentos: escolhe um jogo, joga, e volta ao menu.
+func (a *app) menu() int {
+	if len(a.games) == 0 {
+		return a.fail(1, "nenhum jogo encontrado")
+	}
+	return a.onScreen(func(screen tcell.Screen) {
+		store := a.openStore()
+		defer func() { _ = store.Close() }()
+		selected := 0
+		for a.ctx.Err() == nil {
+			var ok bool
+			if selected, ok = choose(a.ctx, screen, "games", a.menuItems(store), selected); !ok {
+				return
+			}
+			if a.playGame(a.games[selected], store, screen) {
+				return // a tela fechou: o menu não teria de onde ler
+			}
+		}
+	})
+}
+
+// menuItems põe o recorde antes da descrição: numa tela estreita o corte (…)
+// pega a descrição.
+func (a *app) menuItems(store *score.Store) []ui.Item {
+	items := make([]ui.Item, len(a.games))
+	for i, g := range a.games {
+		items[i] = ui.Item{Label: g.Name, Detail: g.Description}
+		if best, ok := store.Best(g.Name); ok {
+			items[i].Detail = "recorde " + strconv.Itoa(best) + " · " + g.Description
+		}
+	}
+	return items
+}
+
+// onScreen abre o terminal em modo de jogo, roda fn, e só então fecha a tela e
+// escreve os avisos: com a tela aberta eles se perderiam. Fecha também se fn
+// entrar em pânico. Devolve o código de saída.
+func (a *app) onScreen(fn func(screen tcell.Screen)) int {
+	if !a.isTTY() {
+		return a.fail(1, "precisa de um terminal (tty)")
+	}
+	screen, err := a.openScreen()
+	if err != nil {
+		return a.fail(1, "não foi possível abrir o terminal: %v", err)
+	}
+	defer func() {
+		screen.Fini()
+		a.flushWarnings()
+	}()
+	fn(screen)
+	if a.ctx.Err() != nil {
+		return a.signalCode()
+	}
+	return 0
+}
+
+func (a *app) warn(text string) { a.warnings = append(a.warnings, text) }
+
+func (a *app) flushWarnings() {
+	for _, text := range a.warnings {
+		a.say("%s", text)
+	}
+	a.warnings = nil
+}
+
+// openStore abre o banco de recordes. Sem ele o jogo roda sem recordes, e o
+// motivo vira aviso.
+func (a *app) openStore() *score.Store {
+	store, err := score.Open(score.DefaultPath())
+	if err != nil {
+		a.warn(err.Error())
+		return nil
+	}
+	return store
+}
+
+// playGame joga uma partida; true se a tela fechou no meio dela.
+func (a *app) playGame(g game.Game, store *score.Store, screen tcell.Screen) (gone bool) {
+	cfg, warnings := config.Load(config.Dir(), g.Name, g.Schema)
+	a.warnings = append(a.warnings, warnings...)
+	return g.Play(a.ctx, screen, game.Env{Config: cfg, Store: store, Warn: a.warn})
+}
+
+// choose mostra o menu e devolve o item escolhido; false se a pessoa desistiu
+// (q, Ctrl+C, Esc), o terminal sumiu ou ctx foi cancelado.
+func choose(ctx context.Context, screen tcell.Screen, title string, items []ui.Item, selected int) (int, bool) {
+	c := canvas.New(screen)
+	for {
+		c.Clear()
+		ui.Menu(c, title, items, selected)
+		screen.Show()
+		select {
+		case <-ctx.Done():
+			return 0, false
+		case ev := <-screen.EventQ():
+			if _, ok := ev.(*tcell.EventResize); ok {
+				screen.Sync()
+				continue
+			}
+			translated, ok := input.Translate(ev)
+			if !ok {
+				continue
+			}
+			var choice ui.Choice
+			selected, choice = ui.MenuKey(translated, selected, len(items))
+			switch choice {
+			case ui.Chosen:
+				return selected, true
+			case ui.Cancelled:
+				return 0, false
+			}
+		}
+	}
+}

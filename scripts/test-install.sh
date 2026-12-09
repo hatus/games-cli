@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Testa o install.sh contra um release local (file://), com HOME temporário.
+# Casos: instalação limpa, repetição, atualização com config mantida, versão
+# fixada, symlink antigo, arquivo alheio, sha256 errado.
+#
+# Uso: scripts/test-install.sh   (precisa de go, curl e tar)
+set -u
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fail=0
+check() { # check <descrição> <comando de teste...>
+  local desc=$1
+  shift
+  if "$@"; then
+    printf 'ok    %s\n' "$desc"
+  else
+    printf 'FALHA %s\n' "$desc"
+    fail=1
+  fi
+}
+
+case "$(uname -s)" in Darwin) os=darwin ;; *) os=linux ;; esac
+case "$(uname -m)" in x86_64 | amd64) arch=amd64 ;; *) arch=arm64 ;; esac
+archive="games_${os}_${arch}.tar.gz"
+
+# release <dir> <versão>: monta <dir>/latest/download e <dir>/download/v<versão>
+# com um binário real (go build) e o checksums.txt.
+release() {
+  local dir=$1 version=$2 stage="$work/stage-$2"
+  rm -rf "$stage" "$dir"
+  mkdir -p "$stage/conf" "$dir/latest/download" "$dir/download/v$version"
+  (cd "$repo" && go build -ldflags "-X main.version=$version" -o "$stage/games" ./cmd/games) || exit 1
+  cp "$repo"/conf/*.yaml.example "$stage/conf/"
+  cp "$repo/LICENSE" "$repo/README.md" "$stage/"
+  tar -czf "$dir/latest/download/$archive" -C "$stage" .
+  {
+    printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000000" "games_outro_arch.tar.gz"
+    (cd "$dir/latest/download" && if command -v sha256sum >/dev/null; then sha256sum "$archive"; else shasum -a 256 "$archive"; fi)
+  } >"$dir/latest/download/checksums.txt"
+  cp "$dir/latest/download/"* "$dir/download/v$version/"
+}
+
+# inst <release> [env...]: roda o install.sh com HOME=$work/home e deixa o
+# código de saída em $rc.
+inst() {
+  local rel=$1
+  shift
+  env -u GAMES_CLI_CONF -u XDG_CONFIG_HOME -u GAMES_CLI_VERSION \
+    HOME="$work/home" GAMES_CLI_BASE_URL="file://$rel" "$@" \
+    bash "$repo/install.sh" >"$work/out" 2>"$work/err"
+  rc=$?
+}
+
+newhome() {
+  rm -rf "${work:?}/home"
+  mkdir -p "$work/home"
+}
+
+bin="$work/home/.local/bin/games"
+conf="$work/home/.config/games-cli"
+
+release "$work/rel1" 0.0.1
+release "$work/rel2" 0.0.2
+
+# 1. instalação limpa
+newhome
+inst "$work/rel1"
+check "instalação limpa: rc 0" test "$rc" -eq 0
+check "instalação limpa: binário executa e informa a versão" test "$("$bin" --version)" = "games 0.0.1"
+check "instalação limpa: cria games.yaml" test -f "$conf/games.yaml"
+check "instalação limpa: cria snake.yaml" test -f "$conf/snake.yaml"
+check "instalação limpa: não deixa arquivo temporário" test "$(find "$work/home/.local/bin" -type f | wc -l)" -eq 1
+
+# 2. repetição não muda nada
+inst "$work/rel1"
+check "repetição: rc 0" test "$rc" -eq 0
+check "repetição: mantém a config" grep -q "mantido" "$work/out"
+
+# 3. atualização mantém a config editada
+echo "# minha" >>"$conf/snake.yaml"
+inst "$work/rel2"
+check "atualização: rc 0" test "$rc" -eq 0
+check "atualização: versão nova" test "$("$bin" --version)" = "games 0.0.2"
+check "atualização: config editada preservada" grep -q "^# minha" "$conf/snake.yaml"
+
+# 4. versão fixada usa download/v<versão>
+newhome
+inst "$work/rel1" GAMES_CLI_VERSION=0.0.1
+check "versão fixada: rc 0" test "$rc" -eq 0
+check "versão fixada: instala a pedida" test "$("$bin" --version)" = "games 0.0.1"
+inst "$work/rel1" GAMES_CLI_VERSION=9.9.9
+check "versão fixada inexistente: rc 1" test "$rc" -eq 1
+
+# 5. GAMES_CLI_CONF e XDG_CONFIG_HOME mandam na config
+newhome
+inst "$work/rel1" GAMES_CLI_CONF="$work/conf-x"
+check "GAMES_CLI_CONF: cria a config lá" test -f "$work/conf-x/games.yaml"
+newhome
+inst "$work/rel1" XDG_CONFIG_HOME="$work/xdg"
+check "XDG_CONFIG_HOME: cria a config lá" test -f "$work/xdg/games-cli/games.yaml"
+
+# 6. symlink antigo é trocado, e o alvo dele fica intacto
+newhome
+mkdir -p "$work/home/.local/bin" "$work/old-repo/bin"
+echo "programa antigo" >"$work/old-repo/bin/games"
+ln -s "$work/old-repo/bin/games" "$bin"
+inst "$work/rel1"
+check "symlink antigo: rc 0" test "$rc" -eq 0
+check "symlink antigo: vira arquivo comum" test ! -L "$bin"
+check "symlink antigo: alvo intacto" test "$(cat "$work/old-repo/bin/games")" = "programa antigo"
+check "symlink antigo: binário novo funciona" test "$("$bin" --version)" = "games 0.0.1"
+
+# 7. arquivo alheio nunca é sobrescrito
+newhome
+mkdir -p "$work/home/.local/bin"
+echo "outro programa" >"$bin"
+inst "$work/rel1"
+check "arquivo alheio: rc 1" test "$rc" -eq 1
+check "arquivo alheio: conteúdo preservado" test "$(cat "$bin")" = "outro programa"
+check "arquivo alheio: avisa" grep -q "não sobrescrevo" "$work/err"
+
+# 7b. destino que é diretório também não é tocado
+newhome
+mkdir -p "$bin"
+inst "$work/rel1"
+check "destino diretório: rc 1" test "$rc" -eq 1
+check "destino diretório: continua diretório" test -d "$bin"
+
+# 8. sha256 errado: nada é instalado
+newhome
+release "$work/rel-bad" 0.0.3
+sed -i.bak "s/^[0-9a-f]\{64\}  $archive/$(printf '1%.0s' $(seq 64))  $archive/" "$work/rel-bad/latest/download/checksums.txt"
+inst "$work/rel-bad"
+check "sha256 errado: rc 1" test "$rc" -eq 1
+check "sha256 errado: não instala" test ! -e "$bin"
+check "sha256 errado: avisa" grep -q "não confere" "$work/err"
+
+# 9. release que não existe
+newhome
+inst "$work/nao-existe"
+check "sem release: rc 1" test "$rc" -eq 1
+check "sem release: não instala" test ! -e "$bin"
+
+# 10. falha ao trocar o binário: não deixa arquivo temporário
+newhome
+mkdir -p "$work/shim"
+printf '#!/bin/sh\nexit 1\n' >"$work/shim/mv"
+chmod +x "$work/shim/mv"
+inst "$work/rel1" PATH="$work/shim:$PATH"
+check "mv falha: rc 1" test "$rc" -eq 1
+check "mv falha: não deixa arquivo temporário" test "$(find "$work/home/.local/bin" -type f | wc -l)" -eq 0
+
+exit $fail

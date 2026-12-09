@@ -1,0 +1,32 @@
+# conf/snake.yaml — config da cobrinha. Sobrepõe o conf/games.yaml.
+# O install.sh copia este arquivo para conf/snake.yaml (só se não existir).
+
+# Tabuleiro: auto ou LxA em células (até 999x999), ex.: 30x20.
+# auto: ao iniciar, a altura ocupa a janela toda e a largura segue a proporção de
+# um celular (metade da altura), entre auto_width.min e auto_width.max.
+board: auto
+
+# Limites da largura do modo auto, em células (10 a 200).
+auto_width:
+  min: 10
+  max: 20
+
+# true: a cobrinha atravessa a parede e sai do outro lado; false: bater mata.
+wrap_walls: false
+
+# Reproduz um som ao comer uma fruta ou perder.
+sound: true
+
+speed:
+  # passos por segundo no início (1 a 60)
+  start: 8
+  # teto de passos por segundo (1 a 60); no teto o nível continua subindo
+  max: 15
+
+# Níveis: a cada N frutas a cobrinha sobe de nível, anda mais rápido e cada
+# fruta passa a valer o número do nível (nível 3: 3 pontos por fruta).
+levels:
+  # frutas por nível (1 a 1000)
+  fruits: 10
+  # passos por segundo a mais por nível (0 a 60; 0: só os pontos sobem)
+  speed_step: 1

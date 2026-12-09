@@ -1,0 +1,378 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gdamore/tcell/v3"
+	"github.com/gdamore/tcell/v3/vt"
+
+	"github.com/hatus/games-cli/internal/score"
+)
+
+// result é o que um comando devolveu.
+type result struct {
+	out, err string
+	code     int
+}
+
+// rig é uma instalação temporária: banco e config em pastas do teste, sem tty.
+type rig struct {
+	t   *testing.T
+	dir string
+	app *app
+	out *bytes.Buffer
+	err *bytes.Buffer
+	// terms recebe o terminal simulado de cada tela que o app abre
+	terms chan vt.MockTerm
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("GAMES_CLI_DB", filepath.Join(dir, "scores.db"))
+	t.Setenv("GAMES_CLI_CONF", filepath.Join(dir, "conf"))
+	r := &rig{t: t, dir: dir, out: &bytes.Buffer{}, err: &bytes.Buffer{}}
+	r.app = &app{
+		ctx:        context.Background(),
+		signalCode: func() int { return 143 },
+		stdout:     r.out, stderr: r.err,
+		games: newRegistry(builtinGames()...),
+		isTTY: func() bool { return false },
+	}
+	return r
+}
+
+// withTerminal dá ao rig um terminal simulado de 80x24.
+func (r *rig) withTerminal() {
+	r.t.Helper()
+	r.app.isTTY = func() bool { return true }
+	r.terms = make(chan vt.MockTerm, 4)
+	r.app.openScreen = func() (tcell.Screen, error) {
+		term := vt.NewMockTerm(vt.MockOptSize{X: 80, Y: 24})
+		screen, err := tcell.NewTerminfoScreenFromTty(term)
+		if err != nil {
+			return nil, err
+		}
+		if err := start(screen); err != nil {
+			return nil, err
+		}
+		r.terms <- term // só depois do Init: o emulador não aceita teclas antes
+		return screen, nil
+	}
+}
+
+func (r *rig) run(args ...string) result {
+	r.t.Helper()
+	r.out.Reset()
+	r.err.Reset()
+	code := r.app.run(args)
+	return result{r.out.String(), r.err.String(), code}
+}
+
+func expect(t *testing.T, got result, code int) {
+	t.Helper()
+	if got.code != code {
+		t.Errorf("saiu com %d, esperava %d (stdout %q, stderr %q)", got.code, code, got.out, got.err)
+	}
+}
+
+func contains(t *testing.T, text, want, what string) {
+	t.Helper()
+	if !strings.Contains(text, want) {
+		t.Errorf("%s: não achei %q em %q", what, want, text)
+	}
+}
+
+func TestList(t *testing.T) {
+	got := newRig(t).run("list")
+	expect(t, got, 0)
+	if !regexp.MustCompile(`(?m)^snake\tcobrinha`).MatchString(got.out) {
+		t.Errorf("list deveria ser nome<TAB>descrição: %q", got.out)
+	}
+	expect(t, newRig(t).run("list", "x"), 2)
+}
+
+// fullDisk é um stdout redirecionado para um disco cheio.
+type fullDisk struct{}
+
+func (fullDisk) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
+
+func TestWriteFailureIsAnError(t *testing.T) {
+	r := newRig(t)
+	r.app.stdout = fullDisk{}
+	got := r.run("list")
+	expect(t, got, 1)
+	if !strings.Contains(got.err, "no space left on device") {
+		t.Errorf("stderr deveria dizer por que a saída falhou: %q", got.err)
+	}
+}
+
+func TestHelpAndVersion(t *testing.T) {
+	for _, arg := range []string{"-h", "--help", "help"} {
+		got := newRig(t).run(arg)
+		expect(t, got, 0)
+		if !strings.HasPrefix(got.out, "uso: games") {
+			t.Errorf("%s: ajuda %q", arg, got.out)
+		}
+	}
+	got := newRig(t).run("--version")
+	expect(t, got, 0)
+	if got.out != "games "+version+"\n" {
+		t.Errorf("versão: %q", got.out)
+	}
+	expect(t, newRig(t).run("--version", "x"), 2)
+}
+
+func TestUsageErrors(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"naoexiste"}, "jogo desconhecido: naoexiste"},
+		{[]string{"../etc"}, "jogo desconhecido: ../etc"},
+		{[]string{"--xyz"}, "opção desconhecida: --xyz"},
+		{[]string{"snake", "extra"}, "uso: games <nome>"},
+		{[]string{"scores", "a", "b"}, "uso: games scores [jogo]"},
+		{[]string{"scores", "nada"}, "jogo desconhecido: nada"},
+		{[]string{"backup", "a", "b"}, "uso: games backup [arquivo]"},
+		{[]string{"backup", "-x"}, "uso: games backup [arquivo]"},
+		{[]string{"restore"}, "uso: games restore <arquivo> [--merge] [--force]"},
+		{[]string{"restore", "a", "b"}, "uso: games restore <arquivo> [--merge] [--force]"},
+		{[]string{"restore", "a", "--xyz"}, "opção desconhecida: --xyz"},
+	} {
+		got := newRig(t).run(tc.args...)
+		expect(t, got, 2)
+		contains(t, got.err, tc.want, strings.Join(tc.args, " "))
+		if got.out != "" {
+			t.Errorf("%v: nada no stdout, veio %q", tc.args, got.out)
+		}
+	}
+	got := newRig(t).run("--xyz")
+	contains(t, got.err, "uso: games [comando]", "a opção desconhecida mostra a ajuda")
+}
+
+func TestPlayWithoutTerminal(t *testing.T) {
+	got := newRig(t).run("snake")
+	expect(t, got, 1)
+	contains(t, got.err, "precisa de um terminal", "explica")
+	if _, err := os.Stat(os.Getenv("GAMES_CLI_DB")); err == nil {
+		t.Error("sem terminal, não deveria criar o banco")
+	}
+	expect(t, newRig(t).run(), 1)
+}
+
+func TestScores(t *testing.T) {
+	r := newRig(t)
+	got := r.run("scores")
+	expect(t, got, 0)
+	contains(t, got.out, "nenhuma partida registrada", "scores vazio")
+
+	store, err := score.Open(score.DefaultPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Record("snake", 7, 95, nil); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if _, err := store.Record("snake", 3, 10, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got = r.run("scores", "snake")
+	expect(t, got, 0)
+	if !regexp.MustCompile(`^snake\n {2} 1\. {6}7  \S+ \S+  1m35s\n {2} 2\. {6}3 `).MatchString(got.out) {
+		t.Errorf("top mal formatado:\n%s", got.out)
+	}
+	all := r.run("scores")
+	if all.out != got.out {
+		t.Errorf("scores sem jogo deveria listar os jogos com partidas:\n%s", all.out)
+	}
+}
+
+func TestBackupAndRestore(t *testing.T) {
+	r := newRig(t)
+	file := filepath.Join(r.dir, "b.tar.gz")
+	got := r.run("backup", file)
+	expect(t, got, 0)
+	if !regexp.MustCompile(`(?m)^backup: .*b\.tar\.gz$`).MatchString(got.out) {
+		t.Errorf("backup deveria informar o arquivo: %q", got.out)
+	}
+	got = r.run("restore", file, "--merge")
+	expect(t, got, 0)
+	contains(t, got.out, "juntadas: 0 nova", "relatório do restore")
+	got = r.run("restore", filepath.Join(r.dir, "nada.tar.gz"))
+	expect(t, got, 1)
+	contains(t, got.err, "não existe", "explica")
+}
+
+func TestPlayShowsConfigWarningAfterScreenCloses(t *testing.T) {
+	r := newRig(t)
+	r.withTerminal()
+	conf := os.Getenv("GAMES_CLI_CONF")
+	if err := os.MkdirAll(conf, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conf, "snake.yaml"), []byte("speed:\n  start: 999\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan result)
+	go func() { done <- r.run("snake") }()
+	term := <-r.terms // só existe depois de openScreen
+	term.SendRaw([]byte("q"))
+	waitForText(t, term, "Sair?")
+	term.SendRaw([]byte("\r"))
+	select {
+	case got := <-done:
+		expect(t, got, 0)
+		contains(t, got.err, "games: ", "o aviso da config aparece depois de fechar a tela")
+		contains(t, got.err, "speed.start", "o aviso é da chave inválida")
+	case <-time.After(5 * time.Second):
+		t.Fatal("snake não voltou")
+	}
+}
+
+func TestSignalEndsGameWithCode(t *testing.T) {
+	r := newRig(t)
+	r.withTerminal()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r.app.ctx = ctx
+	expect(t, r.run("snake"), 143)
+	expect(t, r.run(), 143)
+}
+
+func TestMenuPlaysAGameAndComesBack(t *testing.T) {
+	r := newRig(t)
+	r.withTerminal()
+	done := make(chan result)
+	go func() { done <- r.run() }()
+	term := <-r.terms
+	waitForText(t, term, "escolhe")
+	term.SendRaw([]byte("1")) // escolhe a cobrinha
+	waitForText(t, term, "Começa em")
+	term.SendRaw([]byte("q"))
+	waitForText(t, term, "Sair?")
+	term.SendRaw([]byte("\r")) // confirma a saída da partida: volta ao menu
+	waitForText(t, term, "escolhe")
+	select {
+	case got := <-done:
+		t.Fatalf("o menu fechou junto com a partida: %+v", got)
+	default:
+	}
+	term.SendRaw([]byte("q")) // sai do menu
+	select {
+	case got := <-done:
+		expect(t, got, 0)
+		if got.err != "" {
+			t.Errorf("stderr: %q", got.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("o menu não fechou")
+	}
+}
+
+// Sem SIGHUP, a leitura do tty falhando no meio da partida (EOF) tem de fechar o
+// menu também: o tcell entrega um único EventError e o menu esperaria para sempre.
+func TestMenuClosesWhenTheTerminalIsGone(t *testing.T) {
+	r := newRig(t)
+	r.withTerminal()
+	done := make(chan result)
+	go func() { done <- r.run() }()
+	term := <-r.terms
+	waitForText(t, term, "escolhe")
+	term.SendRaw([]byte("1")) // escolhe a cobrinha
+	waitForText(t, term, "Começa em")
+	_ = term.Stop() // o tty some: Read e Write passam a falhar
+	select {
+	case got := <-done:
+		expect(t, got, 0)
+	case <-time.After(5 * time.Second):
+		t.Fatal("o menu ficou esperando um terminal que sumiu")
+	}
+}
+
+func TestMenuShowsRecord(t *testing.T) {
+	r := newRig(t)
+	store, err := score.Open(score.DefaultPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	if _, err := store.Record("snake", 42, 10, nil); err != nil {
+		t.Fatal(err)
+	}
+	items := r.app.menuItems(store)
+	if len(items) != 1 || !strings.HasPrefix(items[0].Detail, "recorde 42 · cobrinha") {
+		t.Errorf("itens do menu: %+v", items)
+	}
+	if got := r.app.menuItems(nil); strings.Contains(got[0].Detail, "recorde") {
+		t.Errorf("sem banco não há recorde: %+v", got)
+	}
+}
+
+// screenText é o que o terminal simulado mostra agora.
+func screenText(term vt.MockTerm, cols, rows int) string {
+	_ = term.Drain()
+	var text strings.Builder
+	for y := range rows {
+		for x := range cols {
+			text.WriteString(string(term.GetCell(vt.Coord{X: vt.Col(x), Y: vt.Row(y)}).C))
+		}
+		text.WriteString("\n")
+	}
+	return text.String()
+}
+
+// waitForText espera o texto aparecer na tela.
+func waitForText(t *testing.T, term vt.MockTerm, want string) {
+	t.Helper()
+	var text string
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if text = screenText(term, 80, 24); strings.Contains(text, want) {
+			return
+		}
+	}
+	t.Fatalf("não apareceu %q na tela:\n%s", want, text)
+}
+
+// Sem o foco ligado na tela, o detach do tmux não pausa a partida.
+func TestFocusOutPausesTheGame(t *testing.T) {
+	r := newRig(t)
+	r.withTerminal()
+	conf := os.Getenv("GAMES_CLI_CONF")
+	if err := os.MkdirAll(conf, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conf, "snake.yaml"), []byte("resume_seconds: 0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan result)
+	go func() { done <- r.run("snake") }()
+	term := <-r.terms
+	term.FocusEvent(false)
+	// parada, a partida seguiria até bater na parede em menos de 1 s
+	time.Sleep(1500 * time.Millisecond)
+	if strings.Contains(screenText(term, 80, 24), "G A M E") {
+		t.Fatal("a partida não pausou com o foco fora: a cobrinha bateu na parede")
+	}
+	term.SendRaw([]byte("q"))
+	waitForText(t, term, "Sair?") // a confirmação, não o game over
+	term.SendRaw([]byte("\r"))
+	select {
+	case got := <-done:
+		expect(t, got, 0)
+	case <-time.After(3 * time.Second):
+		t.Fatal("a partida não saiu")
+	}
+}

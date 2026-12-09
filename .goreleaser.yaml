@@ -1,0 +1,36 @@
+# Release do games-cli. Teste local: goreleaser release --snapshot --clean
+version: 2
+
+project_name: games-cli
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: games
+    main: ./cmd/games
+    binary: games
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+# Nome sem versão: o install.sh baixa releases/latest/download/games_<os>_<arch>.tar.gz
+archives:
+  - id: games
+    formats: [tar.gz]
+    name_template: "games_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - conf/*.yaml.example
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true

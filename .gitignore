@@ -1,0 +1,8 @@
+# config local de cada máquina: só os .example são versionados
+conf/*.yaml
+!conf/*.yaml.example
+# cópias de segurança do `games restore --force`, também locais
+conf/*.yaml.bak-*
+# build da versão Go
+/dist/
+/games

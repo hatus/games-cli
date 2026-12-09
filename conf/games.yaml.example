@@ -1,0 +1,10 @@
+# conf/games.yaml — config comum a todos os jogos.
+# O install.sh copia este arquivo para conf/games.yaml (só se não existir).
+# Chave ausente fica com o padrão; valor inválido volta ao padrão com um aviso.
+
+# Segundos de contagem ao sair da pausa (0 a 10).
+resume_seconds: 3
+
+# Pausa sozinho quando o terminal perde o foco (trocar de janela, detach no tmux).
+# false: nem o detach do tmux pausa mais — o jogo segue rodando em segundo plano.
+pause_on_focus_out: true
