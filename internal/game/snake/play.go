@@ -45,14 +45,14 @@ func play(ctx context.Context, screen tcell.Screen, env game.Env) (gone bool) {
 		case <-ctx.Done():
 			return false
 		case ev := <-events:
-			if quit, gone := handle(screen, s, ev); quit {
-				return gone
+			if quit, closed := handle(screen, s, ev); quit {
+				return closed
 			}
 			for pending := true; pending; {
 				select {
 				case ev := <-events:
-					if quit, gone := handle(screen, s, ev); quit {
-						return gone
+					if quit, closed := handle(screen, s, ev); quit {
+						return closed
 					}
 				default:
 					pending = false
