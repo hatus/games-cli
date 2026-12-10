@@ -34,3 +34,11 @@ checksum:
 
 changelog:
   disable: true
+
+# O release-please cria o release com as notas do CHANGELOG.md; o goreleaser só
+# anexa os binários, sem tocar nas notas.
+release:
+  mode: keep-existing
+  # Ao refazer um release pela mão (workflow_dispatch), troca os arquivos que um
+  # upload anterior deixou pela metade em vez de falhar com "already_exists".
+  replace_existing_artifacts: true

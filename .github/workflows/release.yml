@@ -1,23 +1,53 @@
 name: release
 
+# A cada push na main, o release-please abre ou atualiza o PR de release
+# (versão calculada dos Conventional Commits + CHANGELOG.md). O merge desse PR
+# cria a tag e o release, e o goreleaser anexa os binários no mesmo job: uma
+# tag criada com o GITHUB_TOKEN não dispararia outro workflow.
+#
+# Se o goreleaser falhar depois de o release existir, rodar o job de novo não
+# adianta (o release-please já marcou o PR como lançado): dispare este workflow
+# à mão (workflow_dispatch) com a tag, e ele só refaz e anexa os binários.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag já lançada cujos binários faltam (ex.: v0.3.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: googleapis/release-please-action@v5
+        if: ${{ github.event_name == 'push' }}
+        id: release
         with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - uses: actions/checkout@v7
+        if: ${{ steps.release.outputs.release_created || github.event_name == 'workflow_dispatch' }}
+        with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
       - uses: actions/setup-go@v7
+        if: ${{ steps.release.outputs.release_created || github.event_name == 'workflow_dispatch' }}
         with:
           go-version-file: go.mod
       - uses: goreleaser/goreleaser-action@v7
+        if: ${{ steps.release.outputs.release_created || github.event_name == 'workflow_dispatch' }}
         with:
           version: "~> v2"
           args: release --clean
