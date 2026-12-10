@@ -14,6 +14,7 @@ import (
 	"github.com/gdamore/tcell/v3"
 	"github.com/gdamore/tcell/v3/vt"
 
+	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/score"
 )
 
@@ -98,6 +99,60 @@ func TestList(t *testing.T) {
 		t.Errorf("list deveria ser nome<TAB>descrição: %q", got.out)
 	}
 	expect(t, newRig(t).run("list", "x"), 2)
+}
+
+func TestSize(t *testing.T) {
+	cases := []struct{ name, cols, rows, want string }{
+		// 200x40: tabuleiro 18x36 (2*18+2 colunas) mais o painel (30)
+		{"com painel", "200", "40", "68 40\n"},
+		{"sem espaço para o painel, a largura toda", "50", "40", "50 40\n"},
+		{"pequeno demais para o tabuleiro, o que recebeu", "10", "5", "10 5\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := newRig(t).run("size", "snake", c.cols, c.rows)
+			expect(t, got, 0)
+			if got.out != c.want {
+				t.Errorf("size: %q, quero %q", got.out, c.want)
+			}
+		})
+	}
+	for _, args := range [][]string{
+		{"size"}, {"size", "snake", "80"}, {"size", "nada", "80", "24"},
+		{"size", "snake", "x", "24"}, {"size", "snake", "80", "0"},
+	} {
+		got := newRig(t).run(args...)
+		expect(t, got, 2)
+		if got.out != "" {
+			t.Errorf("%v: nada no stdout, veio %q", args, got.out)
+		}
+	}
+}
+
+func TestSizeFixedBoardBiggerThanTerminal(t *testing.T) {
+	r := newRig(t)
+	conf := filepath.Join(r.dir, "conf")
+	if err := os.MkdirAll(conf, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conf, "snake.yaml"), []byte("board: 100x50\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := r.run("size", "snake", "80", "24")
+	expect(t, got, 0)
+	if got.out != "202 54\n" {
+		t.Errorf("size com tabuleiro fixo: %q", got.out)
+	}
+}
+
+func TestSizeGameWithoutSize(t *testing.T) {
+	r := newRig(t)
+	r.app.games = newRegistry(game.Game{Name: "cheio"})
+	got := r.run("size", "cheio", "80", "24")
+	expect(t, got, 0)
+	if got.out != "80 24\n" {
+		t.Errorf("jogo sem Size usa o terminal todo: %q", got.out)
+	}
 }
 
 // fullDisk é um stdout redirecionado para um disco cheio.

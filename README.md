@@ -25,6 +25,7 @@ Para desinstalar: `rm ~/.local/bin/games`. Config e recordes ficam em
 | `games` | menu para escolher o jogo |
 | `games <nome>` | joga (`games snake`) |
 | `games list` | jogos, um por linha: `nome<TAB>descrição` |
+| `games size <nome> <colunas> <linhas>` | colunas e linhas que o jogo usa num terminal desse tamanho |
 | `games scores [jogo]` | top 10 de cada jogo, ou de um |
 | `games backup [arquivo]` | empacota recordes e config em `games-cli-backup-AAAAMMDD-HHMMSS.tar.gz` |
 | `games restore <arquivo> [--merge] [--force]` | restaura um backup |

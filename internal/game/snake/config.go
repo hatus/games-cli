@@ -25,6 +25,21 @@ func Schema() []config.Field {
 	}
 }
 
+// size é a tela que a cobrinha usa num terminal de termCols x termRows: a moldura e,
+// se couber, o painel ao lado. Sem o painel, a largura toda (o terminal já é
+// estreito). Um tabuleiro fixo maior que o terminal devolve o que ele precisa.
+func size(cfg config.Values, termCols, termRows int) (cols, rows int) {
+	width, height, ok := BoardSize(cfg.Text("board"), termRows, termCols, autoWidthFrom(cfg))
+	if !ok {
+		return termCols, termRows
+	}
+	needCols, needRows := Need(width, height)
+	if panelFits(termCols, needCols) {
+		return needCols + panelCols, needRows
+	}
+	return max(termCols, needCols), needRows
+}
+
 // optionsFrom monta as opções da partida com o tabuleiro já resolvido.
 func optionsFrom(cfg config.Values, width, height int) Options {
 	return Options{

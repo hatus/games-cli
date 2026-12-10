@@ -18,7 +18,9 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
 - **The games never call `tmux` nor read `$TMUX`.** The dotfiles repo knows
   about games-cli, never the other way around. The only contract is the
   `games` binary: `games list` prints `name<TAB>description`, one game per
-  line, and `games <name>` plays. Pausing on tmux detach works through focus
+  line, `games size <name> <cols> <rows>` prints `cols rows` (what the game
+  uses in a terminal that big; it can exceed it when a fixed board does not
+  fit) and `games <name>` plays. Pausing on tmux detach works through focus
   reporting (`EnableFocus` / `EventFocus`), which any terminal sends.
 - **One game loop goroutine.** A `panic` in another goroutine would not restore
   the terminal. Keep `defer screen.Fini()` and the signal handling in `start`.
@@ -67,7 +69,7 @@ first two to temporary paths when running the game by hand: the real
 
 Create a package like `internal/game/snake` with a `Definition() game.Game`
 (`Name` matching `^[a-z0-9][a-z0-9-]*$` and not a subcommand, one-line
-`Description`, `Schema`, `Play`), add it to `builtinGames()` in
+`Description`, `Schema`, `Size` (nil if it fills the terminal), `Play`), add it to `builtinGames()` in
 `cmd/games/registry.go`, and add `conf/<name>.yaml.example` with every schema
 key at its default value (`TestExampleConfigsMatchSchemas` checks it). Keep the
 rules in pure code and test them without a tty; test the session with the

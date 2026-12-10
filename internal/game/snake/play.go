@@ -17,6 +17,7 @@ func Definition() game.Game {
 		Name:        gameName,
 		Description: "cobrinha clássica: come frutas e a cauda cresce",
 		Schema:      Schema(),
+		Size:        size,
 		Play:        play,
 	}
 }

@@ -27,6 +27,37 @@ func (a *app) play(name string) int {
 	})
 }
 
+// size é o `games size <nome> <colunas> <linhas>`: imprime as colunas e linhas
+// que o jogo usa num terminal desse tamanho, para quem o abre dimensionar a janela.
+func (a *app) size(args []string) int {
+	const usage = "uso: games size <nome> <colunas> <linhas>"
+	if len(args) != 3 {
+		return a.fail(2, usage)
+	}
+	g, ok := a.games.find(args[0])
+	if !ok {
+		return a.unknownGame(args[0])
+	}
+	cols, okCols := parseDimension(args[1])
+	rows, okRows := parseDimension(args[2])
+	if !okCols || !okRows {
+		return a.fail(2, usage)
+	}
+	if g.Size != nil {
+		cfg := a.loadConfig(g)
+		a.flushWarnings()
+		cols, rows = g.Size(cfg, cols, rows)
+	}
+	a.out(strconv.Itoa(cols) + " " + strconv.Itoa(rows) + "\n")
+	return 0
+}
+
+// parseDimension lê um número de colunas ou linhas; false se não for positivo.
+func parseDimension(s string) (int, bool) {
+	n, err := strconv.Atoi(s)
+	return n, err == nil && n > 0
+}
+
 // menu é o `games` sem argumentos: escolhe um jogo, joga, e volta ao menu.
 func (a *app) menu() int {
 	if len(a.games) == 0 {
@@ -105,9 +136,14 @@ func (a *app) openStore() *score.Store {
 
 // playGame joga uma partida; true se a tela fechou no meio dela.
 func (a *app) playGame(g game.Game, store *score.Store, screen tcell.Screen) (gone bool) {
+	return g.Play(a.ctx, screen, game.Env{Config: a.loadConfig(g), Store: store, Warn: a.warn})
+}
+
+// loadConfig lê a config do jogo; os problemas dela viram avisos.
+func (a *app) loadConfig(g game.Game) config.Values {
 	cfg, warnings := config.Load(config.Dir(), g.Name, g.Schema)
 	a.warnings = append(a.warnings, warnings...)
-	return g.Play(a.ctx, screen, game.Env{Config: cfg, Store: store, Warn: a.warn})
+	return cfg
 }
 
 // choose mostra o menu e devolve o item escolhido; false se a pessoa desistiu

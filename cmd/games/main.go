@@ -3,13 +3,15 @@
 //	games                      menu próprio (TUI, sem fzf)
 //	games <nome>               joga
 //	games list                 nome<TAB>descrição, um jogo por linha
+//	games size <nome> <C> <L>  colunas e linhas que o jogo usa num terminal CxL
 //	games scores [jogo]        top 10 de cada jogo (ou de um)
 //	games backup [arquivo]     backup do banco e da config
 //	games restore <arquivo> [--merge] [--force]
 //	games --version            versão
 //	games -h                   ajuda
 //
-// Contrato com o dotfiles (picker do tmux): só `games list` e `games <nome>`.
+// Contrato com o dotfiles (picker do tmux): `games list`, `games size` e
+// `games <nome>`.
 // Este programa nunca chama tmux nem lê $TMUX.
 //
 // Ambiente: GAMES_CLI_CONF sobrepõe o diretório da config; GAMES_CLI_DB, o banco.
@@ -39,6 +41,8 @@ const help = `uso: games [comando]
   games                      menu
   games <nome>               joga (veja ` + "`games list`" + `)
   games list                 jogos: nome<TAB>descrição
+  games size <nome> <colunas> <linhas>
+                             colunas e linhas que o jogo usa nesse terminal
   games scores [jogo]        recordes (top 10)
   games backup [arquivo]     backup do banco de recordes e da config
   games restore <arquivo> [--merge] [--force]
@@ -166,6 +170,8 @@ func (a *app) run(args []string) (code int) {
 		}
 		a.out(a.games.list())
 		return 0
+	case cmd == "size":
+		return a.size(rest)
 	case cmd == "scores":
 		if len(rest) > 1 {
 			return a.fail(2, "uso: games scores [jogo]")

@@ -25,6 +25,10 @@ type Game struct {
 	Name        string
 	Description string
 	Schema      []config.Field // chaves além das comuns a todos os jogos
+	// Size devolve as colunas e linhas que o jogo usa num terminal de
+	// termCols x termRows (`games size`). Pode passar disso: um tamanho fixo que não cabe devolve o
+	// que precisa. nil: usa o terminal todo.
+	Size func(cfg config.Values, termCols, termRows int) (cols, rows int)
 	// Play joga numa tela já iniciada e volta quando a pessoa sai, a tela fecha
 	// (EOF) ou ctx é cancelado. gone diz que a tela fechou: dela não vem mais
 	// evento, e o menu não deve esperar por outro.

@@ -13,7 +13,7 @@ import (
 var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
 // reserved são os subcomandos do `games`: nenhum jogo pode ter esses nomes.
-var reserved = []string{"list", "scores", "backup", "restore", "help"}
+var reserved = []string{"list", "size", "scores", "backup", "restore", "help"}
 
 // controlChars sai da descrição: o `games list` é uma linha por jogo, com TAB
 // entre o nome e a descrição.

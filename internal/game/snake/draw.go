@@ -28,6 +28,9 @@ const (
 	panelCols  = panelInner + 1
 )
 
+// panelFits diz se o painel cabe ao lado de um tabuleiro de needCols colunas.
+func panelFits(cols, needCols int) bool { return cols >= needCols+panelCols }
+
 // Top é uma linha do ranking mostrado no painel.
 type Top struct {
 	Score int
@@ -54,7 +57,7 @@ var bigDigits = [10][5]string{
 func drawGame(c canvas.Canvas, g *Game, top []Top) ui.Area {
 	cols, rows := c.Size()
 	needCols, needRows := Need(g.width, g.height)
-	side := cols >= needCols+panelCols
+	side := panelFits(cols, needCols)
 	ox := (cols - needCols - sideWidth(side)) / 2
 	oy := (rows-needRows)/2 + 1
 	section := 3
