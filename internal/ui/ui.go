@@ -41,23 +41,6 @@ func (a Area) width(c canvas.Canvas) int {
 	return a.Width
 }
 
-type line struct {
-	text  string
-	style tcell.Style
-}
-
-func plain(texts ...string) []line {
-	lines := make([]line, len(texts))
-	for i, text := range texts {
-		lines[i] = line{text, tcell.StyleDefault}
-	}
-	return lines
-}
-
-func titled(title string, lines []line) []line {
-	return append([]line{{title, Title}, {"", tcell.StyleDefault}}, lines...)
-}
-
 // Frame desenha uma moldura de cantos arredondados.
 func Frame(c canvas.Canvas, x, y, width, height int) {
 	edge := strings.Repeat("─", max(width-2, 0))
@@ -69,53 +52,21 @@ func Frame(c canvas.Canvas, x, y, width, height int) {
 	}
 }
 
-// box desenha uma caixa centralizada na área, apagando o que está atrás. Linha
-// mais larga que a área perde o fim (com …), nunca o começo.
-func box(c canvas.Canvas, area Area, padding int, lines []line) {
-	_, rows := c.Size()
-	areaWidth := area.width(c)
-	limit := max(areaWidth-2-2*padding, 1)
-	inner := 0
-	for i, l := range lines {
-		if text := []rune(l.text); len(text) > limit {
-			lines[i].text = string(text[:limit-1]) + "…"
-		}
-		inner = max(inner, utf8.RuneCountInString(lines[i].text))
-	}
-	width := min(inner+2+2*padding, areaWidth)
-	height := min(len(lines)+2, rows)
-	x := area.X + (areaWidth-width)/2
-	y := (rows - height) / 2
-	for row := y; row < y+height; row++ {
-		c.Text(x, row, strings.Repeat(" ", width), tcell.StyleDefault)
-	}
-	Frame(c, x, y, width, height)
-	for i, l := range lines[:max(min(len(lines), height-2), 0)] {
-		c.Text(x+(width-utf8.RuneCountInString(l.text))/2, y+1+i, l.text, l.style)
-	}
-}
-
-// aligned dá a mesma largura aos textos: a caixa centraliza o bloco e as colunas
-// ficam alinhadas.
-func aligned(texts ...string) []string {
-	width := 0
-	for _, text := range texts {
-		width = max(width, utf8.RuneCountInString(text))
-	}
-	for i, text := range texts {
-		texts[i] = text + strings.Repeat(" ", width-utf8.RuneCountInString(text))
-	}
-	return texts
-}
-
 // PauseBox é a caixa de pausa; na pausa por foco o p também retoma.
 func PauseBox(c canvas.Canvas, area Area, byFocus bool) {
-	keys := []string{"[p] Continuar", "[q] Sair"}
+	title := "Pausa"
+	var info []row
 	if byFocus {
-		box(c, area, 2, titled("Sem foco", plain(append([]string{"Aguarda foco", ""}, keys...)...)))
-		return
+		title, info = "Sem foco", []row{say("Volte ao terminal para continuar.")}
 	}
-	box(c, area, 2, titled("Pausa", plain(keys...)))
+	dialog{title: title, titleStyle: Title, sections: [][]row{
+		info, {
+			action("p/<space>", "Voltar"),
+			{key: "c", text: "Configurações", short: "Config", style: tcell.StyleDefault},
+			action("?", "Atalhos"),
+			action("q", "Sair"),
+		},
+	}}.draw(c, area)
 }
 
 // CountdownBox é a contagem antes do início ou da retomada.
@@ -124,35 +75,40 @@ func CountdownBox(c canvas.Canvas, area Area, seconds int, starting bool) {
 	if starting {
 		label = "Começa em"
 	}
-	box(c, area, 2, plain(fmt.Sprintf("%s %d", label, seconds)))
+	dialog{sections: [][]row{{say(fmt.Sprintf("%s %d", label, seconds))}}}.draw(c, area)
 }
 
-// HelpBox mostra os atalhos em duas colunas. Cabe no menor tabuleiro (16 colunas
-// úteis) e no menor terminal (12 linhas): o título vai sem a linha em branco,
-// para sobrar o rodapé.
+// HelpBox mostra os atalhos em duas colunas. No menor terminal (22x12) toma a
+// tela toda, menos a última linha, e o rodapé continua à vista.
 func HelpBox(c canvas.Canvas, area Area) {
-	var keys []string
-	for _, k := range [][2]string{
-		{"↑↓←→", "mover"}, {"wasd", "mover"}, {"hjkl", "mover"}, {"p", "pausa"},
-		{"espaço", "pausa"}, {"P", "só pausa"}, {"q", "sair"}, {"?/Esc", "fecha"},
-	} {
-		keys = append(keys, fmt.Sprintf("%-7s%s", k[0], k[1]))
-	}
-	box(c, area, 1, append([]line{{"Atalhos", Title}}, plain(aligned(keys...)...)...))
+	dialog{title: "Atalhos", titleStyle: Title, sections: [][]row{{
+		action("↑↓←→", "mover"), action("wasd", "mover"), action("hjkl", "mover"),
+		action("p/<space>", "pausa"), action("P", "só pausa"), action("c", "config"),
+		action("q", "sair"), action("Ctrl+C", "sai já"), action("?/Esc", "fecha"),
+	}}}.draw(c, area)
 }
 
-// QuitBox confirma a saída no meio da partida. Sem pontos, não os mostra.
-func QuitBox(c canvas.Canvas, area Area, score int) {
-	var lines []line
-	if score != 0 {
-		lines = plain(fmt.Sprintf("Pontos %d", score), "")
+// QuitBox confirma a saída no meio da partida. Sem pontos, não os mostra; saved
+// diz que eles vão para os recordes.
+func QuitBox(c canvas.Canvas, area Area, score int, saved bool) {
+	var info []row
+	switch {
+	case score == 0:
+	case !saved:
+		info = []row{say(fmt.Sprintf("Pontos %d", score))}
+	case score == 1:
+		info = []row{say("1 ponto será salvo.")}
+	default:
+		info = []row{say(fmt.Sprintf("%d pontos serão salvos.", score))}
 	}
-	lines = append(lines, plain(aligned("[Enter] Sair", "[Esc] Continuar")...)...)
-	box(c, area, 1, titled("Sair?", lines))
+	dialog{title: "Sair?", titleStyle: Title, sections: [][]row{
+		info, {action("Enter", "Sair"), action("Esc", "Voltar"), action("p/<space>", "Voltar")},
+	}}.draw(c, area)
 }
 
-// Small troca a tela toda pelo aviso de terminal pequeno.
-func Small(c canvas.Canvas, needCols, needRows int) {
+// Small troca a tela toda pelo aviso de terminal pequeno; extra são os atalhos
+// que valem ali além do q.
+func Small(c canvas.Canvas, needCols, needRows int, extra ...[2]string) {
 	c.Clear()
 	cols, rows := c.Size()
 	texts := []string{
@@ -168,7 +124,7 @@ func Small(c canvas.Canvas, needCols, needRows int) {
 		text = clip(text, cols)
 		c.Text((cols-utf8.RuneCountInString(text))/2, i, text, style)
 	}
-	c.Text(0, rows-1, clip("[q] Sair", cols), Dim)
+	Hints(c, 0, rows-1, cols, append([][2]string{{"q", "sair"}}, extra...))
 }
 
 // clip corta o texto para caber em width colunas.
@@ -184,60 +140,54 @@ type Result struct {
 	Score   int
 	Won     bool
 	NewBest bool
+	Config  bool // o jogo tem configurações: mostra o atalho c se sobrar altura
 }
 
-// GameOver mostra o resultado sobre o jogo, encolhendo conforme o espaço.
+// GameOver mostra o resultado sobre o jogo. Com altura, o GAME OVER vai grande;
+// sem ela vira o título, e depois saem o recorde, o atalho das configurações e os
+// pontos.
 func GameOver(c canvas.Canvas, area Area, result Result) {
 	cols, rows := c.Size()
-	width := area.width(c)
-	if rows < 4 || width < 4 {
-		c.Text(0, 0, clip("[r] [q]", cols), Dim)
+	if rows < 4 || area.width(c) < 4 {
+		c.Text(0, 0, clip("r q", cols), Dim)
 		return
 	}
-	lines := resultLines(result, width, rows)
-	if len(lines)+2 > rows {
-		lines = compactResultLines(result, rows)
+	points := say(fmt.Sprintf("Pontos %d", result.Score))
+	var record []row
+	if result.NewBest {
+		record = []row{{text: "Novo recorde!", style: Title}}
 	}
-	box(c, area, 1, lines)
-}
-
-// resultLines é o resultado completo, com o título grande na derrota quando há
-// espaço.
-func resultLines(result Result, width, rows int) []line {
-	lines := []line{resultTitle(result), scoreLine(result)}
-	if !result.Won && width >= 17 && rows >= 10 {
-		lines = []line{{"", tcell.StyleDefault}, {"G A M E", lost}, {"O V E R", lost}, scoreLine(result)}
+	again, quit := action("r", "Recomeçar"), action("q", "Sair")
+	keys := []row{again, quit}
+	if result.Config {
+		keys = []row{again, action("c", "Configurações"), quit}
 	}
-	// o recorde só entra se ainda couberem as duas teclas e a moldura
-	if result.NewBest && len(lines)+5 <= rows {
-		lines = append(lines, line{"Novo recorde", Title})
-	}
-	return append(lines, plain("[r] Recomeçar", "[q] Sair")...)
-}
-
-// compactResultLines é o que vai para uma tela baixa: primeiro saem os pontos,
-// depois o título.
-func compactResultLines(result Result, rows int) []line {
-	lines := []line{resultTitle(result)}
-	if rows >= 6 {
-		lines = append(lines, scoreLine(result))
-	}
-	lines = append(lines, line{"[r] Recomeçar", Dim}, line{"[q] Sair", Dim})
-	if len(lines)+2 > rows {
-		lines = lines[1:]
-	}
-	return lines
-}
-
-func resultTitle(result Result) line {
+	title, style := "Game over", lost
 	if result.Won {
-		return line{"Vitória", won}
+		title, style = "Vitória", won
 	}
-	return line{"Game over", lost}
-}
 
-func scoreLine(result Result) line {
-	return line{fmt.Sprintf("Pontos %d", result.Score), tcell.StyleDefault}
+	full := append([]row{points}, record...)
+	if !result.Won {
+		big := dialog{sections: [][]row{{{text: "G A M E", style: lost}, {text: "O V E R", style: lost}}, full, keys}}
+		if area.width(c) >= 17 && big.shape(c, area).height() <= room(rows) {
+			big.draw(c, area)
+			return
+		}
+	}
+	var d dialog
+	for _, option := range [][2][]row{
+		{full, keys},
+		{{points}, keys},
+		{{points}, {again, quit}},
+		{nil, {again, quit}},
+	} {
+		d = dialog{title: title, titleStyle: style, sections: [][]row{option[0], option[1]}}
+		if d.shape(c, area).height() <= room(rows) {
+			break
+		}
+	}
+	d.draw(c, area)
 }
 
 // Item é uma opção do menu.
@@ -245,23 +195,55 @@ type Item struct {
 	Label, Detail string
 }
 
+// Atalhos do menu: os inteiros e os de tela estreita.
+var (
+	menuKeys      = [][2]string{{"↑↓", "escolhe"}, {"Enter/→", "joga"}, {"1-9", "direto"}, {"q/Esc", "sai"}}
+	menuShortKeys = [][2]string{{"Enter", "ok"}, {"q/Esc", "sai"}}
+)
+
 // Menu desenha a lista centralizada, com o item selected em destaque.
 func Menu(c canvas.Canvas, title string, items []Item, selected int) {
+	cols, rows := c.Size()
 	texts := make([]string, len(items))
+	longest := 0
 	for i, item := range items {
 		texts[i] = fmt.Sprintf(" %-12s %s ", item.Label, item.Detail)
+		longest = max(longest, utf8.RuneCountInString(texts[i]))
 	}
-	// largura igual em todas as linhas: a faixa do selecionado fica inteira
-	var lines []line
-	for i, text := range aligned(texts...) {
+	padding := 0
+	if cols >= 30 {
+		padding = 2
+	}
+	width := min(max(longest, HintsWidth(menuKeys, cols))+2+2*padding, cols)
+	margin := 1
+	if len(items)+5 > rows { // lista, linha em branco, atalhos e moldura
+		margin = 0
+	}
+	x, y, width, height := openPanel(c, Area{}, width, len(items)+3+3*margin, title, Title)
+	left, inner := x+1+padding, max(width-2-2*padding, 1)
+	line := y + 1 + margin
+	for i, text := range texts {
+		if line >= y+height-1 {
+			return
+		}
 		style := tcell.StyleDefault
 		if i == selected {
 			style = Selected
 		}
-		lines = append(lines, line{text, style})
+		// largura igual em todas as linhas: a faixa do selecionado fica inteira
+		text = clipEllipsis(text, min(longest, inner))
+		text += strings.Repeat(" ", max(min(longest, inner)-utf8.RuneCountInString(text), 0))
+		c.Text(left+(inner-utf8.RuneCountInString(text))/2, line, text, style)
+		line++
 	}
-	lines = append(lines, line{"", tcell.StyleDefault}, line{"↑↓ escolhe · enter joga · q sai", Dim})
-	box(c, Area{}, 2, titled(title, lines))
+	line += margin
+	if line < y+height-1 {
+		keys := menuKeys
+		if HintsWidth(keys, inner) > inner {
+			keys = menuShortKeys
+		}
+		Hints(c, left+max(inner-HintsWidth(keys, inner), 0)/2, line, inner, keys)
+	}
 }
 
 // Choice é o efeito de um evento sobre o menu.

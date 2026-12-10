@@ -23,8 +23,13 @@ const (
 	Help // ?
 	FocusIn
 	FocusOut
-	Char // outro caractere imprimível, em Event.Rune
-	EOF  // o terminal sumiu
+	Char     // outro caractere imprimível, em Event.Rune
+	EOF      // o terminal sumiu
+	Settings // c: configurações
+	PageUp
+	PageDown
+	Home
+	End
 )
 
 // Event é um evento do jogo.
@@ -34,6 +39,10 @@ type Event struct {
 }
 
 var keys = map[tcell.Key]Kind{
+	tcell.KeyPgUp:  PageUp,
+	tcell.KeyPgDn:  PageDown,
+	tcell.KeyHome:  Home,
+	tcell.KeyEnd:   End,
 	tcell.KeyUp:    Up,
 	tcell.KeyDown:  Down,
 	tcell.KeyLeft:  Left,
@@ -53,6 +62,7 @@ var runes = map[rune]Kind{
 	'q': Quit, 'Q': Quit,
 	'r': Restart, 'R': Restart,
 	'?': Help,
+	'c': Settings, 'C': Settings,
 }
 
 // Translate diz que evento do jogo é ev; falso quando o jogo o ignora. Um ev

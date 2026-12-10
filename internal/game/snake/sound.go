@@ -74,6 +74,9 @@ func startAfplay(file string) (process, error) {
 	return command{cmd}, nil
 }
 
+// SetEnabled liga ou desliga os próximos sons.
+func (s *Sound) SetEnabled(enabled bool) { s.enabled = enabled }
+
 // Play toca o som do momento, sem esperar.
 func (s *Sound) Play(cue Cue) {
 	if !s.enabled {

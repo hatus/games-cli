@@ -93,3 +93,21 @@ func TestFromTerminalBytes(t *testing.T) {
 		t.Errorf("eventos %v, quero %v", got, want)
 	}
 }
+
+func TestTranslateSettingsKeys(t *testing.T) {
+	for _, tc := range []struct {
+		event *tcell.EventKey
+		want  Kind
+	}{
+		{tcell.NewEventKey(tcell.KeyRune, "c", tcell.ModNone), Settings},
+		{tcell.NewEventKey(tcell.KeyRune, "C", tcell.ModNone), Settings},
+		{tcell.NewEventKey(tcell.KeyPgUp, "", tcell.ModNone), PageUp},
+		{tcell.NewEventKey(tcell.KeyPgDn, "", tcell.ModNone), PageDown},
+		{tcell.NewEventKey(tcell.KeyHome, "", tcell.ModNone), Home},
+		{tcell.NewEventKey(tcell.KeyEnd, "", tcell.ModNone), End},
+	} {
+		if got, ok := Translate(tc.event); !ok || got.Kind != tc.want {
+			t.Errorf("%v: %v %v, esperava %v", tc.event.Name(), got.Kind, ok, tc.want)
+		}
+	}
+}

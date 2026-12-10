@@ -56,7 +56,7 @@ func TestDrawPanel(t *testing.T) {
 	g := newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
 	g.fruits = 20
 	all := strings.Join(drawn(t, g, nil, 80, 24), "\n")
-	for _, want := range []string{"Nível 3", "├", "Top 10", "[?] atalhos", "Recordes indisponíveis", "🍎", " ·"} {
+	for _, want := range []string{"Nível 3", "├", "Top 10", "? atalhos", "Recordes indisponíveis", "🍎", " ·"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("o painel não tem %q", want)
 		}
@@ -120,7 +120,7 @@ func TestDrawTopEdges(t *testing.T) {
 	if got := len(withLines(lines, "15/01/26")); got != topRows {
 		t.Errorf("%d linhas de ranking em 80x24, esperava %d", got, topRows)
 	}
-	if !strings.Contains(lines[len(lines)-1], "[?] atalhos  [q] sair") {
+	if !strings.Contains(lines[len(lines)-1], "? atalhos   c config   q sair") {
 		t.Errorf("atalhos no rodapé: %q", lines[len(lines)-1])
 	}
 }
@@ -161,7 +161,7 @@ func TestDrawNarrow(t *testing.T) {
 	if len(withLines(lines, "Nível 11  150")) != 1 {
 		t.Errorf("nível e pontos separados no layout estreito:\n%s", strings.Join(lines, "\n"))
 	}
-	if len(withLines(lines, "[q] sair")) != 1 {
+	if len(withLines(lines, "q sair")) != 1 {
 		t.Error("saída visível na largura mínima")
 	}
 	if strings.Contains(strings.Join(lines, ""), "Top 10") {

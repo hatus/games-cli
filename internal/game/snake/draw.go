@@ -80,8 +80,22 @@ func drawGame(c canvas.Canvas, g *Game, top []Top) ui.Area {
 		c.Put(edge, oy+g.height+1, "┴", ui.Border)
 	}
 	drawCells(c, g, ox, oy)
-	c.Text(ox, oy+g.height+2, "[?] atalhos  [q] sair", ui.Dim)
+	drawFooter(c, ox, oy+g.height+2, cols-ox)
 	return ui.Area{X: ox + 1, Width: needCols - 2}
+}
+
+// drawFooter escreve os atalhos abaixo do tabuleiro. Sem largura, o ? vai sem
+// rótulo, para caber os três no menor tabuleiro; com sobra, entra a pausa.
+func drawFooter(c canvas.Canvas, x, y, width int) {
+	keys := [][2]string{{"?", "atalhos"}, {"c", "config"}, {"q", "sair"}}
+	if ui.HintsWidth(keys, width) > width {
+		keys[0][1] = ""
+	}
+	withPause := append([][2]string{{"p/<space>", "pausa"}}, keys...)
+	if ui.HintsWidth(withPause, width) <= width {
+		keys = withPause
+	}
+	ui.Hints(c, x, y, width, keys)
 }
 
 // drawCells desenha o chão, a fruta e a cobrinha dentro da moldura, cuja quina
