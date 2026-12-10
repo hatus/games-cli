@@ -10,9 +10,8 @@
 //	games --version            versão
 //	games -h                   ajuda
 //
-// Contrato com o dotfiles (picker do tmux): `games list`, `games size` e
-// `games <nome>`.
-// Este programa nunca chama tmux nem lê $TMUX.
+// Contrato com quem abre os jogos de fora: `games list`, `games size` e
+// `games <nome>`. Este programa nunca descobre nem chama quem o abriu.
 //
 // Ambiente: GAMES_CLI_CONF sobrepõe o diretório da config; GAMES_CLI_DB, o banco.
 // Saída: 0 ok, 1 erro, 2 uso errado ou jogo desconhecido, 128+n se um sinal n
@@ -111,8 +110,8 @@ func openScreen() (tcell.Screen, error) {
 	return screen, nil
 }
 
-// start põe a tela em modo de jogo. O foco precisa estar ligado: a pausa ao
-// trocar de janela ou desanexar o tmux depende dele.
+// start põe a tela em modo de jogo. O foco precisa estar ligado: a pausa
+// quando o terminal perde o foco (ao trocar de janela, por exemplo) depende dele.
 func start(screen tcell.Screen) error {
 	if err := screen.Init(); err != nil {
 		return err

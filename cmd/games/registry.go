@@ -47,7 +47,7 @@ func (r registry) find(name string) (game.Game, bool) {
 }
 
 // list é o texto do `games list`: nome, TAB, descrição, um jogo por linha. É o
-// contrato com o picker do tmux no dotfiles.
+// contrato com quem lista os jogos de fora.
 func (r registry) list() string {
 	var b strings.Builder
 	for _, g := range r {

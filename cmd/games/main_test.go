@@ -401,7 +401,8 @@ func waitForText(t *testing.T, term vt.MockTerm, want string) {
 	t.Fatalf("não apareceu %q na tela:\n%s", want, text)
 }
 
-// Sem o foco ligado na tela, o detach do tmux não pausa a partida.
+// Sem o foco ligado na tela, o terminal não avisa a perda de foco e a partida
+// não pausa.
 func TestFocusOutPausesTheGame(t *testing.T) {
 	r := newRig(t)
 	r.withTerminal()

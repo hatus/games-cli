@@ -5,6 +5,6 @@
 # Segundos de contagem ao sair da pausa (0 a 10).
 resume_seconds: 3
 
-# Pausa sozinho quando o terminal perde o foco (trocar de janela, detach no tmux).
-# false: nem o detach do tmux pausa mais — o jogo segue rodando em segundo plano.
+# Pausa sozinho quando o terminal perde o foco (ao trocar de janela, por exemplo).
+# false: perder o foco não pausa — o jogo segue rodando em segundo plano.
 pause_on_focus_out: true
