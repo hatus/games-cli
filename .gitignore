@@ -6,3 +6,5 @@ conf/*.yaml.bak-*
 # build da versão Go
 /dist/
 /games
+# config e banco do make dev
+/.dev/

@@ -1,0 +1,7 @@
+# Config da gravação do GIF: tabuleiro fixo que cabe no quadro, paredes de
+# verdade e sem som.
+board: 20x12
+wrap_walls: false
+sound: false
+speed:
+  start: 10

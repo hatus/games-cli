@@ -1,0 +1,4 @@
+# Config da gravação do GIF: sem pausa por foco, que o terminal do vhs não tem,
+# e contagem curta para a partida começar logo.
+pause_on_focus_out: false
+resume_seconds: 1

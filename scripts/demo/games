@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# games de mentira da gravação do GIF: `games snake` joga sozinho pelo
+# autopilot.py; o resto vai para o binário de verdade. O `make gif` copia este
+# arquivo para .dev/demo/bin/games.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
+real="$root/.dev/demo/games"
+
+if [[ "${1:-}" == snake ]]; then
+	exec "$root/.dev/venv/bin/python" "$root/scripts/demo/autopilot.py" "$real" snake
+fi
+exec "$real" "$@"
