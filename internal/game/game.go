@@ -14,6 +14,9 @@ import (
 type Env struct {
 	Config config.Values
 	Store  *score.Store // nil: sem recordes
+	// SaveConfig grava no <jogo>.yaml as chaves mudadas pela pessoa. nil: a
+	// configuração é só leitura.
+	SaveConfig func(changes config.Values) error
 	// Warn guarda um aviso para depois de fechar a tela: o terminal está em modo
 	// de jogo e o texto se perderia.
 	Warn func(string)

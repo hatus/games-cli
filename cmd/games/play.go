@@ -136,7 +136,12 @@ func (a *app) openStore() *score.Store {
 
 // playGame joga uma partida; true se a tela fechou no meio dela.
 func (a *app) playGame(g game.Game, store *score.Store, screen tcell.Screen) (gone bool) {
-	return g.Play(a.ctx, screen, game.Env{Config: a.loadConfig(g), Store: store, Warn: a.warn})
+	return g.Play(a.ctx, screen, game.Env{
+		Config: a.loadConfig(g), Store: store, Warn: a.warn,
+		SaveConfig: func(changes config.Values) error {
+			return config.Save(config.Dir(), g.Name, g.Schema, changes)
+		},
+	})
 }
 
 // loadConfig lê a config do jogo; os problemas dela viram avisos.

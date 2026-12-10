@@ -74,14 +74,7 @@ func Dir() string {
 // Load lê games.yaml e <game>.yaml de dir sobre os padrões de schema e Common.
 // dir vazio não lê nada; game vazio lê só o games.yaml.
 func Load(dir, game string, schema []Field) (Values, []string) {
-	fields := map[string]Field{}
-	for _, f := range slices.Concat(Common, schema) {
-		fields[f.Key] = f
-	}
-	l := loader{fields: fields, values: Values{}}
-	for key, f := range fields {
-		l.values[key] = f.Default
-	}
+	l := newLoader(schema)
 	if dir == "" {
 		return l.values, nil
 	}
@@ -92,6 +85,33 @@ func Load(dir, game string, schema []Field) (Values, []string) {
 		}
 	}
 	return l.values, l.warnings
+}
+
+// newLoader começa dos padrões de schema e Common.
+func newLoader(schema []Field) loader {
+	l := loader{fields: map[string]Field{}, values: Values{}}
+	for _, f := range slices.Concat(Common, schema) {
+		l.fields[f.Key] = f
+		l.values[f.Key] = f.Default
+	}
+	return l
+}
+
+var errNotMapping = errors.New("esperava um mapa de chaves")
+
+// parseDocument lê um YAML de config. root é o mapa de chaves, nil se o arquivo
+// é vazio; errNotMapping se a raiz é outra coisa.
+func parseDocument(data []byte) (doc yaml.Node, root *yaml.Node, err error) {
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return doc, nil, err
+	}
+	if len(doc.Content) == 0 || isNull(doc.Content[0]) {
+		return doc, nil, nil
+	}
+	if doc.Content[0].Kind != yaml.MappingNode {
+		return doc, nil, errNotMapping
+	}
+	return doc, doc.Content[0], nil
 }
 
 type loader struct {
@@ -114,19 +134,15 @@ func (l *loader) read() {
 		l.warn("não deu para ler, ignorado (%v)", err)
 		return
 	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	_, root, err := parseDocument(data)
+	switch {
+	case errors.Is(err, errNotMapping):
+		l.warn("%v, ignorado", err)
+	case err != nil:
 		l.warn("YAML inválido, ignorado (%v)", err)
-		return
+	case root != nil:
+		l.merge(root, "")
 	}
-	if len(doc.Content) == 0 || isNull(doc.Content[0]) { // arquivo vazio
-		return
-	}
-	if doc.Content[0].Kind != yaml.MappingNode {
-		l.warn("esperava um mapa de chaves, ignorado")
-		return
-	}
-	l.merge(doc.Content[0], "")
 }
 
 // merge percorre um mapa em ordem alfabética, para os avisos saírem estáveis.
