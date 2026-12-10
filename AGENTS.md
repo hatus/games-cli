@@ -15,17 +15,19 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
 
 ## Hard rules
 
-- **The games never call `tmux` nor read `$TMUX`.** The dotfiles repo knows
-  about games-cli, never the other way around. The only contract is the
+- **The games never detect nor call whoever launches them.** Other tools may
+  know about games-cli, never the other way around. The only contract is the
   `games` binary: `games list` prints `name<TAB>description`, one game per
   line, `games size <name> <cols> <rows>` prints `cols rows` (what the game
   uses in a terminal that big; it can exceed it when a fixed board does not
-  fit) and `games <name>` plays. Pausing on tmux detach works through focus
-  reporting (`EnableFocus` / `EventFocus`), which any terminal sends.
+  fit) and `games <name>` plays. Pausing when the terminal loses focus works
+  through focus reporting (`EnableFocus` / `EventFocus`), which any terminal sends.
 - **One game loop goroutine.** A `panic` in another goroutine would not restore
   the terminal. Keep `defer screen.Fini()` and the signal handling in `start`.
 - **Warnings go to stderr only after the screen closes**: in game mode the text
   would be lost.
+- **A game writes only `<game>.yaml`**, through `Env.SaveConfig`, and only the
+  keys the person changed. Never `games.yaml` nor the `.example` files.
 - **No `init()` registration.** Games are listed explicitly in
   `cmd/games/registry.go`.
 - Config: `${XDG_CONFIG_HOME:-~/.config}/games-cli/games.yaml` and `<game>.yaml`.
@@ -41,6 +43,7 @@ go test -race ./...
 bash scripts/test-install.sh                 # install.sh against a local release
 shellcheck install.sh scripts/*.sh
 goreleaser release --snapshot --clean        # 4 binaries in dist/
+make gif                                     # re-record docs/assets/snake.gif (vhs, python3)
 ```
 
 Environment overrides used by tests and manual runs: `GAMES_CLI_CONF` (config
@@ -53,17 +56,18 @@ first two to temporary paths when running the game by hand: the real
 | Path | Role |
 |---|---|
 | `cmd/games/` | dispatcher (`main.go`: `run(args, stdout, stderr) int`), `registry.go`, `data.go` (scores/backup/restore), `play.go` (screen and signals) |
-| `internal/config/` | schema (flat dotted keys), defaults → `games.yaml` → `<game>.yaml`, validation with warnings |
+| `internal/config/` | schema (flat dotted keys), defaults → `games.yaml` → `<game>.yaml`, validation with warnings; `save.go` edits `<game>.yaml` keeping comments |
 | `internal/score/` | SQLite scores, `PRAGMA user_version` migrations, WAL |
 | `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1 |
 | `internal/input/` | tcell events → typed events (arrows, WASD/hjkl, pause, focus) |
 | `internal/canvas/` | cell writer over tcell; writing on half of a wide glyph erases the whole glyph |
 | `internal/loop/` | fixed tick, pause states (`running`/`paused`/`resuming`), injectable clock |
-| `internal/ui/` | boxes, pause, countdown, help, `Sair?`, "terminal pequeno", game over, menu |
+| `internal/ui/` | boxes, pause, countdown, help, `Sair?`, "terminal pequeno", game over, menu, settings dialog (`settings.go`); every notice box goes through `dialog.go` |
 | `internal/game/` | `Game` and `Env`, the contract between `games` and each game |
-| `internal/game/snake/` | `rules.go` (pure, injectable RNG), `session.go` (state machine, no tty), `draw.go`, `sound.go`, `play.go` |
+| `internal/game/snake/` | `rules.go` (pure, injectable RNG), `session.go` (state machine, no tty), `draw.go`, `settings.go` (dialog rows), `sound.go`, `play.go` |
 | `internal/screentest/` | tcell `SimulationScreen` helpers for tests |
 | `install.sh` | release download + sha256 + install (bash 3.2, body inside `main`) |
+| `scripts/demo/` | README GIF: `snake.tape` (vhs), `autopilot.py` (pty proxy that steers the snake by reading the screen with `pyte`; it finds the snake by the `draw.go` colors, so update it when the drawing changes), fake `games` wrapper, recording config. Dev-only, never shipped |
 
 ## Adding a game
 

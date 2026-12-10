@@ -1,22 +1,99 @@
-# games-cli
+<p align="center">
+  <img src="docs/assets/snake.gif" alt="A cobrinha do games-cli jogando no terminal" width="100%">
+</p>
 
-Jogos de terminal para passar o tempo enquanto outra coisa roda (um build, um
-agente). Um binário só, sem dependências, para macOS e Linux (amd64 e arm64).
+<p align="center">
+  <a href="https://github.com/hatus/games-cli/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/hatus/games-cli?style=for-the-badge&labelColor=1E1E2E&color=A6E3A1"></a>
+  <a href="https://github.com/hatus/games-cli/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/hatus/games-cli/ci.yml?style=for-the-badge&labelColor=1E1E2E&label=ci"></a>
+  <a href="go.mod"><img alt="go" src="https://img.shields.io/github/go-mod/go-version/hatus/games-cli?style=for-the-badge&labelColor=1E1E2E&color=89DCEB"></a>
+  <a href="LICENSE"><img alt="licença" src="https://img.shields.io/badge/licen%C3%A7a-MIT-F9E2AF?style=for-the-badge&labelColor=1E1E2E"></a>
+</p>
+
+<h3 align="center">Jogos de terminal para passar o tempo enquanto outra coisa roda.<br>Um binário só, sem dependências, para macOS e Linux.</h3>
+
+<p align="center">
+  <a href="#instalação">Instalação</a> ·
+  <a href="#comandos">Comandos</a> ·
+  <a href="#cobrinha">Cobrinha</a> ·
+  <a href="#configuração">Configuração</a> ·
+  <a href="#recordes-backup-e-troca-de-máquina">Recordes</a> ·
+  <a href="#perguntas-frequentes">FAQ</a> ·
+  <a href="#desenvolvimento">Desenvolvimento</a>
+</p>
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/hatus/games-cli/main/install.sh | bash
-games snake      # joga a cobrinha
+```
+
+---
+
+## Por quê
+
+O build demora, o agente ainda está pensando, os testes rodam de novo. Abrir o
+navegador nessa hora é perder o fio. O **games-cli** põe um jogo curto no mesmo
+terminal: abre na hora, pausa sozinho quando você volta ao trabalho e guarda os
+recordes.
+
+### Destaques
+
+- **Um binário, sem dependências.** macOS e Linux, amd64 e arm64. Instala sem
+  `sudo` em `~/.local/bin`.
+- **Pausa sozinho.** Trocou de janela, o jogo para. Na volta, uma contagem de
+  3 segundos antes de seguir.
+- **Recordes que mudam de máquina.** Ficam em SQLite local, e `games backup` /
+  `games restore --merge` levam tudo para outro computador.
+- **Configuração dentro do jogo.** `c` abre o diálogo; só o que você mudou é
+  gravado no YAML, e os comentários do arquivo ficam.
+- **Instalador cuidadoso.** Confere o sha256, nunca sobrescreve um arquivo que
+  não seja do games-cli nem a config que você editou.
+
+---
+
+## Instalação
+
+```bash
+# Último release
+curl -fsSL https://raw.githubusercontent.com/hatus/games-cli/main/install.sh | bash
+
+# Joga a cobrinha
+games snake
 ```
 
 O instalador baixa o último release, confere o sha256, instala em
-`~/.local/bin/games` (coloque essa pasta no `PATH`) e cria as configs em
-`~/.config/games-cli/`. Ele nunca sobrescreve um arquivo que não seja do
-games-cli. Para atualizar, rode a mesma linha de novo: a config que você
-editou fica como está. Para instalar uma versão específica:
-`curl -fsSL <url do install.sh> | GAMES_CLI_VERSION=0.1.0 bash`.
+`~/.local/bin/games` e cria as configs em `~/.config/games-cli/`.
 
-Para desinstalar: `rm ~/.local/bin/games`. Config e recordes ficam em
-`~/.config/games-cli/` e `~/.local/share/games-cli/`; apague se quiser.
+> [!NOTE]
+> Coloque `~/.local/bin` no `PATH` para chamar `games` de qualquer pasta.
+
+<details>
+<summary><b>Atualizar</b></summary>
+
+Rode a mesma linha de novo. A config que você editou fica como está.
+
+</details>
+
+<details>
+<summary><b>Instalar uma versão específica</b></summary>
+
+```bash
+curl -fsSL <url do install.sh> | GAMES_CLI_VERSION=0.1.0 bash
+```
+
+</details>
+
+<details>
+<summary><b>Desinstalar</b></summary>
+
+```bash
+rm ~/.local/bin/games
+```
+
+Config e recordes ficam em `~/.config/games-cli/` e `~/.local/share/games-cli/`;
+apague se quiser.
+
+</details>
+
+---
 
 ## Comandos
 
@@ -32,7 +109,9 @@ Para desinstalar: `rm ~/.local/bin/games`. Config e recordes ficam em
 | `games -h` | ajuda |
 | `games --version` | versão |
 
-Código de saída: 0 ok, 1 erro, 2 uso errado ou jogo desconhecido.
+Código de saída: `0` ok, `1` erro, `2` uso errado ou jogo desconhecido.
+
+---
 
 ## Cobrinha
 
@@ -42,13 +121,17 @@ jogo; encher o tabuleiro é vitória.
 A cada 10 frutas a cobrinha sobe de nível: anda um passo por segundo mais rápido
 (de 8 até o teto de 15) e cada fruta passa a valer o número do nível (no nível 3,
 3 pontos). No teto a velocidade para, mas o nível e o valor da fruta continuam
-subindo.
-Tudo ajustável em `snake.yaml` (`levels.fruits`, `levels.speed_step`,
+subindo. Tudo ajustável em `snake.yaml` (`levels.fruits`, `levels.speed_step`,
 `speed.start`, `speed.max`).
 
 Ao comer uma fruta ou perder, o jogo reproduz um som do sistema no macOS e usa
-o alerta do terminal em outros sistemas. Para silenciar, defina `sound: false`
-em `snake.yaml`.
+o alerta do terminal em outros sistemas.
+
+> [!TIP]
+> Para silenciar, defina `sound: false` em `snake.yaml`, ou desmarque o som no
+> diálogo de configurações (`c`).
+
+### Teclas
 
 | Tecla | Ação |
 |---|---|
@@ -57,22 +140,59 @@ em `snake.yaml`.
 | `P` | só pausa |
 | `r` | joga de novo (no fim de jogo) |
 | `?`, `Esc` | abre / fecha os atalhos (`Esc` fecha) |
+| `c` | abre as configurações |
 | `q` | sai (durante a partida, `Enter` confirma e grava os pontos, `Esc` cancela) |
 | `Ctrl+C` | sai na hora (grava os pontos) |
 
-O jogo pausa sozinho quando o terminal perde o foco (trocar de janela, ou o
-detach do tmux) e volta com uma contagem de 3 segundos. Uma pausa feita com `p`
-continua pausada quando o foco volta. Com `pause_on_focus_out: false` em
-`games.yaml`, nem trocar de janela nem o detach do tmux pausam.
+### Pausa automática
 
-## Config
+O jogo pausa sozinho quando o terminal perde o foco (ao trocar de janela, por
+exemplo) e volta com uma contagem de 3 segundos. Uma pausa feita com `p`
+continua pausada quando o foco volta. Com `pause_on_focus_out: false` em
+`games.yaml`, perder o foco não pausa.
+
+### Configurações no jogo
+
+`c` abre o diálogo **Configurações** na partida ou no fim de jogo, com
+tabuleiro, paredes, som e velocidade; o ajuste fino (`auto_width`, `levels`) só
+no `snake.yaml`.
+
+| Tecla | Ação |
+|---|---|
+| `↑` `↓` | escolhem o item |
+| `←` `→` | mudam o valor |
+| `PgUp` / `PgDn` | mudam de 10 em 10 |
+| `Home` / `End` | vão ao limite |
+| espaço | marca e desmarca |
+| `Enter` | salva |
+| `Esc`, `q` | descartam |
+
+Só o que você mudou é gravado no `snake.yaml`, e os comentários do arquivo ficam.
+O som vale na hora; o resto vale na próxima partida (`r` no fim de jogo, ou ao
+abrir o jogo de novo).
+
+---
+
+## Configuração
 
 O `install.sh` cria `games.yaml` e `snake.yaml` em
 `${XDG_CONFIG_HOME:-~/.config}/games-cli/`, a partir dos exemplos
 `conf/*.yaml.example` (que também vêm no arquivo do release e documentam cada
-chave). Os `.yaml` são seus. `games.yaml` vale para todos os jogos e
-`<jogo>.yaml` o sobrepõe, chave por chave. Chave desconhecida ou valor inválido
-volta ao padrão com um aviso, impresso ao sair do jogo.
+chave). Os `.yaml` são seus.
+
+Cada chave é resolvida nesta ordem, e a última que a define vence:
+
+```text
+┌──────────┐      ┌────────────┐      ┌─────────────┐
+│  padrão  │ ───▶ │ games.yaml │ ───▶ │ <jogo>.yaml │
+└──────────┘      └────────────┘      └─────────────┘
+                   todos os jogos       só um jogo
+```
+
+Chave desconhecida ou valor inválido volta ao padrão com um aviso, impresso ao
+sair do jogo.
+
+---
 
 ## Recordes, backup e troca de máquina
 
@@ -80,28 +200,88 @@ As partidas ficam em `${XDG_DATA_HOME:-~/.local/share}/games-cli/scores.db`
 (SQLite). Para levar para outra máquina:
 
 ```bash
-games backup                      # na máquina antiga
-games restore games-cli-backup-*.tar.gz            # na nova: troca o banco
-games restore games-cli-backup-*.tar.gz --merge    # ou junta ao que já existe
+# Na máquina antiga
+games backup
+
+# Na nova: troca o banco
+games restore games-cli-backup-*.tar.gz
+
+# Ou junta ao que já existe
+games restore games-cli-backup-*.tar.gz --merge
 ```
 
 O restore guarda o banco atual em `scores.db.bak-<data>` antes de mexer. Os
 `.yaml` do backup só entram onde ainda não existem; `--force` os sobrescreve,
-guardando um `.bak`. Feche os jogos pausados (`q`, `Enter`) antes do `games restore`: um
-jogo aberto gravaria o recorde seguinte no banco antigo, que o restore trocou.
+guardando um `.bak`.
+
+> [!WARNING]
+> Feche os jogos pausados (`q`, `Enter`) antes do `games restore`: um jogo
+> aberto gravaria o recorde seguinte no banco antigo, que o restore trocou.
+
+---
+
+## Perguntas frequentes
+
+<details>
+<summary><b>Funciona no Windows?</b></summary>
+
+Não. Os releases são para macOS e Linux, em amd64 e arm64.
+
+</details>
+
+<details>
+<summary><b>Onde ficam a config e os recordes?</b></summary>
+
+Config em `${XDG_CONFIG_HOME:-~/.config}/games-cli/` e recordes em
+`${XDG_DATA_HOME:-~/.local/share}/games-cli/scores.db`.
+
+</details>
+
+<details>
+<summary><b>Por que o jogo pausou sozinho?</b></summary>
+
+O terminal perdeu o foco. Volte para a janela e o jogo segue depois de uma
+contagem de 3 segundos. Para desligar, use `pause_on_focus_out: false` em
+`games.yaml`.
+
+</details>
+
+<details>
+<summary><b>Atualizar apaga minha config?</b></summary>
+
+Não. O instalador só cria os `.yaml` que ainda não existem.
+
+</details>
+
+---
 
 ## Desenvolvimento
 
 Precisa do Go (versão em `go.mod`).
 
 ```bash
-go run ./cmd/games snake         # joga sem instalar
-go vet ./... && golangci-lint run
-go test -race ./...
+make dev                         # menu sem instalar, com config e banco em .dev/
+make dev ARGS=snake              # um jogo direto
+make lint                        # go vet e golangci-lint
+make test                        # go test -race
+make gif                         # regrava o GIF do README (precisa de vhs e python3)
 bash scripts/test-install.sh     # testa o install.sh contra um release local
 ```
 
-Ao rodar na mão, aponte `GAMES_CLI_CONF` e `GAMES_CLI_DB` para caminhos
+Fora do `make dev`, aponte `GAMES_CLI_CONF` e `GAMES_CLI_DB` para caminhos
 temporários, para não mexer nos seus recordes.
 
-Convenções para agentes e contribuidores: `AGENTS.md`.
+Convenções para agentes e contribuidores: [`AGENTS.md`](AGENTS.md).
+
+---
+
+## Agradecimentos
+
+- [tcell](https://github.com/gdamore/tcell): a camada de terminal
+- [modernc.org/sqlite](https://gitlab.com/cznic/sqlite): SQLite em Go puro, sem CGO
+- [go.yaml.in/yaml](https://github.com/yaml/go-yaml): leitura e escrita do YAML, com os comentários
+- [VHS](https://github.com/charmbracelet/vhs): a gravação do GIF acima
+
+## Licença
+
+[MIT](LICENSE) © hatus
