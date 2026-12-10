@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/hatus/games-cli/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+
+### Funcionalidades
+
+* **config:** grava no &lt;jogo&gt;.yaml só as chaves mudadas ([695b5a0](https://github.com/hatus/games-cli/commit/695b5a0a78738ceb864288e1b48142d073d9c244))
+* **snake:** adiciona diálogo de configurações dentro da partida ([ca135c2](https://github.com/hatus/games-cli/commit/ca135c2bd921765b1a1baf5d5da32c79c5599a12))
+
 ## [0.2.0](https://github.com/hatus/games-cli/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 
