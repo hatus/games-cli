@@ -22,9 +22,7 @@ func Definition() game.Game {
 	}
 }
 
-// play roda o laço do jogo numa só goroutine: desenha, espera um evento, o prazo
-// do relógio ou o cancelamento, trata tudo o que já chegou, anda o relógio e
-// desenha de novo. Devolve true se a tela fechou (EOF).
+// play joga uma partida até a pessoa sair; true se a tela fechou (EOF).
 func play(ctx context.Context, screen tcell.Screen, env game.Env) (gone bool) {
 	s := newSession(canvas.New(screen), env, deps{
 		now: time.Now,
@@ -33,51 +31,5 @@ func play(ctx context.Context, screen tcell.Screen, env game.Env) (gone bool) {
 		},
 	})
 	defer s.Close()
-	draw := func() {
-		s.Draw()
-		screen.Show()
-	}
-	draw()
-	timer := time.NewTimer(s.Timeout())
-	defer timer.Stop()
-	events := screen.EventQ()
-	for {
-		select {
-		case <-ctx.Done():
-			return false
-		case ev := <-events:
-			if quit, closed := handle(screen, s, ev); quit {
-				return closed
-			}
-			for pending := true; pending; {
-				select {
-				case ev := <-events:
-					if quit, closed := handle(screen, s, ev); quit {
-						return closed
-					}
-				default:
-					pending = false
-				}
-			}
-		case <-timer.C:
-		}
-		s.Update()
-		draw()
-		timer.Reset(s.Timeout())
-	}
-}
-
-// handle passa um evento do tcell à partida; quit para sair, e gone se foi porque
-// a tela fechou.
-func handle(screen tcell.Screen, s *Session, ev tcell.Event) (quit, gone bool) {
-	if _, ok := ev.(*tcell.EventResize); ok {
-		screen.Sync()
-		s.Resize()
-		return false, false
-	}
-	translated, ok := input.Translate(ev)
-	if !ok {
-		return false, false
-	}
-	return s.HandleEvent(translated), translated.Kind == input.EOF
+	return game.Run(ctx, screen, s, input.Translate)
 }

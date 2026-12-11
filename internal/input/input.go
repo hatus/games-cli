@@ -30,6 +30,14 @@ const (
 	PageDown
 	Home
 	End
+
+	// só no Typing, para quem digita texto
+	Backspace
+	Tab
+	DeleteWord // Ctrl+W
+	PasteStart // o que vier até o PasteEnd foi colado
+	PasteEnd
+	Records // Ctrl+R: recordes
 )
 
 // Event é um evento do jogo.

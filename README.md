@@ -1,5 +1,6 @@
 <p align="center">
-  <img src="docs/assets/snake.gif" alt="A cobrinha do games-cli jogando no terminal" width="100%">
+  <img src="docs/assets/snake.png" alt="Print da cobrinha do games-cli no terminal" width="49%">
+  <img src="docs/assets/typer.png" alt="Print do teste de digitação do games-cli no terminal" width="49%">
 </p>
 
 <p align="center">
@@ -15,6 +16,7 @@
   <a href="#instalação">Instalação</a> ·
   <a href="#comandos">Comandos</a> ·
   <a href="#cobrinha">Cobrinha</a> ·
+  <a href="#typer">Typer</a> ·
   <a href="#configuração">Configuração</a> ·
   <a href="#recordes-backup-e-troca-de-máquina">Recordes</a> ·
   <a href="#perguntas-frequentes">FAQ</a> ·
@@ -38,12 +40,13 @@ recordes.
 
 - **Um binário, sem dependências.** macOS e Linux, amd64 e arm64. Instala sem
   `sudo` em `~/.local/bin`.
-- **Pausa sozinho.** Trocou de janela, o jogo para. Na volta, uma contagem de
-  3 segundos antes de seguir.
+- **Pausa sozinho.** Trocou de janela, a cobrinha para. Na volta, uma contagem
+  de 3 segundos antes de seguir. No typer, o teste é cancelado.
 - **Recordes que mudam de máquina.** Ficam em SQLite local, e `games backup` /
   `games restore --merge` levam tudo para outro computador.
-- **Configuração dentro do jogo.** `c` abre o diálogo; só o que você mudou é
-  gravado no YAML, e os comentários do arquivo ficam.
+- **Configuração dentro do jogo.** Na cobrinha, `c` abre o diálogo; no typer,
+  as opções ficam na tela. Só o que você mudou é gravado no YAML, e os
+  comentários do arquivo ficam.
 - **Instalador cuidadoso.** Confere o sha256, nunca sobrescreve um arquivo que
   não seja do games-cli nem a config que você editou.
 
@@ -57,6 +60,9 @@ curl -fsSL https://raw.githubusercontent.com/hatus/games-cli/main/install.sh | b
 
 # Joga a cobrinha
 games snake
+
+# Testa a digitação
+games typer
 ```
 
 O instalador baixa o último release, confere o sha256, instala em
@@ -100,7 +106,7 @@ apague se quiser.
 | Comando | O que faz |
 |---|---|
 | `games` | menu para escolher o jogo |
-| `games <nome>` | joga (`games snake`) |
+| `games <nome>` | joga (`games snake`, `games typer`) |
 | `games list` | jogos, um por linha: `nome<TAB>descrição` |
 | `games size <nome> <colunas> <linhas>` | colunas e linhas que o jogo usa num terminal desse tamanho |
 | `games scores [jogo]` | top 10 de cada jogo, ou de um |
@@ -114,6 +120,10 @@ Código de saída: `0` ok, `1` erro, `2` uso errado ou jogo desconhecido.
 ---
 
 ## Cobrinha
+
+<p align="center">
+  <img src="docs/assets/snake.gif" alt="A cobrinha do games-cli jogando no terminal" width="720">
+</p>
 
 Come as frutas e a cauda cresce. Bater na parede ou no próprio corpo acaba o
 jogo; encher o tabuleiro é vitória.
@@ -173,9 +183,43 @@ abrir o jogo de novo).
 
 ---
 
+## Typer
+
+<p align="center">
+  <img src="docs/assets/typer.gif" alt="Um teste de digitação no games-cli, com o resultado e os recordes" width="720">
+</p>
+
+Teste de digitação em português ou inglês, por tempo (15, 30 ou 60 segundos) ou
+por quantidade de palavras (10, 25 ou 50). As opções ficam no alto da tela e a
+última escolha é gravada no `typer.yaml`.
+
+O relógio começa na primeira letra. No fim aparecem as palavras por minuto
+(**ppm**, 5 letras certas = 1 palavra), o ppm bruto, a precisão e as letras
+certas, erradas, a mais e que faltaram. Cada combinação de idioma, modo e valor
+tem o próprio recorde.
+
+Cada recorde guarda ppm, ppm bruto, precisão, palavras e letras certas e erradas,
+modo, data e duração. O `games scores typer` mostra o top 10.
+
+| Tecla | Ação |
+|---|---|
+| `←` `→` | escolhem a opção (antes de começar) |
+| `↑` `↓` | trocam o valor da opção |
+| `Backspace`, `Ctrl+W` | apagam uma letra ou a palavra (não voltam à anterior) |
+| `Tab` | outro texto (antes de começar, durante o teste ou no resultado) |
+| `Ctrl+R` | abre os recordes da combinação escolhida (parado ou no resultado); `Esc` volta |
+| `Enter` | no resultado, outro teste |
+| `Esc` | cancela o teste ou volta do resultado; antes de começar, sai do jogo |
+| `Ctrl+C` | sai na hora |
+
+Perder o foco cancela o teste (a não ser com `pause_on_focus_out: false`), e o
+que for colado não conta.
+
+---
+
 ## Configuração
 
-O `install.sh` cria `games.yaml` e `snake.yaml` em
+O `install.sh` cria `games.yaml`, `snake.yaml` e `typer.yaml` em
 `${XDG_CONFIG_HOME:-~/.config}/games-cli/`, a partir dos exemplos
 `conf/*.yaml.example` (que também vêm no arquivo do release e documentam cada
 chave). Os `.yaml` são seus.
@@ -240,8 +284,8 @@ Config em `${XDG_CONFIG_HOME:-~/.config}/games-cli/` e recordes em
 <details>
 <summary><b>Por que o jogo pausou sozinho?</b></summary>
 
-O terminal perdeu o foco. Volte para a janela e o jogo segue depois de uma
-contagem de 3 segundos. Para desligar, use `pause_on_focus_out: false` em
+O terminal perdeu o foco. Volte para a janela e a cobrinha segue depois de uma
+contagem de 3 segundos (no typer, o teste é cancelado). Para desligar, use `pause_on_focus_out: false` em
 `games.yaml`.
 
 </details>
@@ -264,7 +308,7 @@ make dev                         # menu sem instalar, com config e banco em .dev
 make dev ARGS=snake              # um jogo direto
 make lint                        # go vet e golangci-lint
 make test                        # go test -race
-make gif                         # regrava o GIF do README (precisa de vhs e python3)
+make gif                         # regrava GIFs e prints do README (precisa de vhs e python3)
 bash scripts/test-install.sh     # testa o install.sh contra um release local
 ```
 
@@ -280,7 +324,7 @@ Convenções para agentes e contribuidores: [`AGENTS.md`](AGENTS.md).
 - [tcell](https://github.com/gdamore/tcell): a camada de terminal
 - [modernc.org/sqlite](https://gitlab.com/cznic/sqlite): SQLite em Go puro, sem CGO
 - [go.yaml.in/yaml](https://github.com/yaml/go-yaml): leitura e escrita do YAML, com os comentários
-- [VHS](https://github.com/charmbracelet/vhs): a gravação do GIF acima
+- [VHS](https://github.com/charmbracelet/vhs): a gravação dos GIFs e prints
 
 ## Licença
 

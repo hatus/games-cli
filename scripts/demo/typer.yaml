@@ -1,0 +1,4 @@
+# Config da gravação do GIF: teste por palavras, para ter tamanho previsível.
+language: pt
+mode: words
+words: 25

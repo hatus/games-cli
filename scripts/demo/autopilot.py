@@ -1,20 +1,24 @@
-"""Proxy pty que joga a cobrinha sozinho, só para gravar o GIF do README.
+"""Proxy pty que joga sozinho, só para gravar os GIFs do README.
 
 Roda o comando num pty, repassa a saída para o terminal de verdade e a entrada
-do terminal para o jogo, e lê a tela com pyte para guiar a cabeça até a fruta.
+do terminal para o jogo, e lê a tela com pyte para guiar a cabeça da cobrinha
+até a fruta ou para digitar o texto do typer.
 
-Uso: autopilot.py <binário do games> snake. Quem chama é o scripts/demo/games,
-dentro do `make gif`. Reconhece a cobrinha pelas cores de draw.go (HEAD, BODY)
-e o tabuleiro pela borda: se o desenho mudar, ajuste aqui.
+Uso: autopilot.py <binário do games> snake|typer. Quem chama é o
+scripts/demo/games, dentro do `make gif`. Reconhece a cobrinha pelas cores de
+draw.go (HEAD, BODY), o tabuleiro pela borda e o cursor do typer pelo vídeo
+reverso: se o desenho mudar, ajuste aqui.
 """
 import fcntl
 import os
 import pty
+import random
 import select
 import signal
 import struct
 import sys
 import termios
+import time
 import tty
 from collections import deque
 
@@ -90,7 +94,71 @@ def choose(head, fruit, body, cur, w, h):
     return best[1] if best else cur
 
 
+class Snake:
+    """Vai atrás da fruta."""
+
+    def __init__(self):
+        self.last, self.cur = None, None
+
+    def input(self, data):
+        return data
+
+    def screen(self, scr, fd):
+        b = board(scr)
+        if not b:
+            return
+        head, fruit, body = read_state(scr, b)
+        if head is None or head == self.last:
+            return
+        last, self.last = self.last, head
+        if last is not None and abs(head[0] - last[0]) + abs(head[1] - last[1]) == 1:
+            self.cur = (head[0] - last[0], head[1] - last[1])
+        if self.cur is None:
+            return
+        d = choose(head, fruit, body, self.cur, b[2], b[3])
+        if d != self.cur:
+            os.write(fd, KEYS[d])
+            self.cur = d
+
+    def tick(self, scr, fd):
+        pass
+
+
+class Typist:
+    """Digita a letra sob o cursor, em ritmo de gente. Começa no Ctrl+T do tape,
+    que não chega ao jogo, e para quando o cursor some (o resultado)."""
+
+    TYPO = 9  # a partir desta tecla, uma letra sai errada para mostrar o erro
+
+    def __init__(self):
+        self.typing, self.keys, self.missed, self.due = False, 0, False, 0.0
+
+    def input(self, data):
+        if b"\x14" in data:
+            self.typing, self.keys, self.missed = True, 0, False
+        return data.replace(b"\x14", b"")
+
+    def screen(self, scr, fd):
+        pass
+
+    def tick(self, scr, fd):
+        if not self.typing or time.monotonic() < self.due:
+            return
+        # o cursor é o único vídeo reverso do typer (drawWord, em draw.go)
+        char = next((c.data for y in range(scr.lines) for c in
+                     (scr.buffer[y][x] for x in range(scr.columns)) if c.reverse), None)
+        if char is None:
+            self.typing = False
+            return
+        self.keys += 1
+        if not self.missed and self.keys >= self.TYPO and char != " ":
+            char, self.missed = "x" if char != "x" else "z", True
+        os.write(fd, char.encode())
+        self.due = time.monotonic() + random.uniform(0.09, 0.19)
+
+
 def main():
+    pilot = {"snake": Snake, "typer": Typist}[sys.argv[2]]()
     cols, rows = os.get_terminal_size(sys.stdout.fileno())
     pid, fd = pty.fork()
     if pid == 0:
@@ -102,12 +170,11 @@ def main():
     stdin = sys.stdin.fileno()
     saved = termios.tcgetattr(stdin)
     tty.setraw(stdin)
-    last, cur = None, None
     try:
         while True:
             r, _, _ = select.select([fd, stdin], [], [], 0.02)
             if stdin in r:
-                os.write(fd, os.read(stdin, 1024))
+                os.write(fd, pilot.input(os.read(stdin, 1024)))
             if fd in r:
                 try:
                     data = os.read(fd, 65536)
@@ -117,21 +184,8 @@ def main():
                     break
                 os.write(sys.stdout.fileno(), data)
                 stream.feed(data)
-                b = board(scr)
-                if not b:
-                    continue
-                head, fruit, body = read_state(scr, b)
-                if head is None or head == last:
-                    continue
-                if last is not None and abs(head[0] - last[0]) + abs(head[1] - last[1]) == 1:
-                    cur = (head[0] - last[0], head[1] - last[1])
-                last = head
-                if cur is None:
-                    continue
-                d = choose(head, fruit, body, cur, b[2], b[3])
-                if d != cur:
-                    os.write(fd, KEYS[d])
-                    cur = d
+                pilot.screen(scr, fd)
+            pilot.tick(scr, fd)
     finally:
         termios.tcsetattr(stdin, termios.TCSAFLUSH, saved)
         _, status = os.waitpid(pid, 0)

@@ -388,3 +388,41 @@ func TestUnreadable(t *testing.T) {
 		}
 	}
 }
+
+func TestBestOf(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "scores.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	for _, entry := range []struct {
+		points int
+		meta   map[string]any
+	}{
+		{90, nil},
+		{40, map[string]any{"mode": "pt tempo 30s"}},
+		{55, map[string]any{"mode": "pt tempo 30s"}},
+		{70, map[string]any{"mode": "pt tempo 15s"}},
+	} {
+		if _, err := store.Record("typer", entry.points, 30, entry.meta); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if best, ok := store.BestOf("typer", "pt tempo 30s"); !ok || best != 55 {
+		t.Errorf("BestOf 30s: %d %v, esperava 55", best, ok)
+	}
+	if _, ok := store.BestOf("typer", "en tempo 30s"); ok {
+		t.Error("BestOf de um modo sem partidas")
+	}
+	// a partida sem meta (um mapa nil) não grava "null"
+	if top, err := store.Top("typer", 1); err != nil || top[0].Meta != "" {
+		t.Errorf("meta de um mapa nil: %+v %v", top, err)
+	}
+	if best, _ := store.Best("typer"); best != 90 {
+		t.Errorf("Best: %d, esperava 90", best)
+	}
+	entries, err := store.Of("typer", "pt tempo 30s")
+	if err != nil || len(entries) != 2 || entries[0].Score != 55 || entries[1].Score != 40 {
+		t.Errorf("Of: %+v %v, esperava 55 e 40", entries, err)
+	}
+}

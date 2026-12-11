@@ -1,0 +1,16 @@
+# conf/typer.yaml — config do teste de digitação (typer).
+# O install.sh copia este arquivo para conf/typer.yaml (só se não existir).
+# Chave ausente fica com o padrão; valor inválido volta ao padrão com um aviso.
+# O jogo grava aqui a última escolha feita na tela.
+
+# Idioma das palavras: pt ou en.
+language: pt
+
+# time: digita até o tempo acabar. words: digita uma quantidade de palavras.
+mode: time
+
+# Duração em segundos no modo time (5 a 300). Na tela: 15, 30 ou 60.
+time: 30
+
+# Quantidade de palavras no modo words (5 a 500). Na tela: 10, 25 ou 50.
+words: 25

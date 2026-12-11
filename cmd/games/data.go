@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 
@@ -48,12 +49,42 @@ func (a *app) scores(args []string) int {
 			out.WriteString("  nenhuma partida registrada\n")
 		}
 		for rank, e := range top {
-			fmt.Fprintf(&out, "  %2d. %6d  %s  %dm%02ds\n",
-				rank+1, e.Score, score.LocalTime(e.PlayedAt), e.DurationS/60, e.DurationS%60)
+			fmt.Fprintf(&out, "  %2d. %6d  %s  %dm%02ds%s\n",
+				rank+1, e.Score, score.LocalTime(e.PlayedAt), e.DurationS/60, e.DurationS%60, metaSuffix(e.Meta))
 		}
 	}
 	a.out(out.String())
 	return 0
+}
+
+// metaSuffix é o que a partida guardou em meta e cabe no fim da linha do `games
+// scores`: modo, precisão (acc), ppm bruto (raw) e palavras certas do total. O
+// que o jogo não grava fica de fora.
+func metaSuffix(meta string) string {
+	var m struct {
+		Mode       string `json:"mode"`
+		Acc        int    `json:"acc"`
+		Raw        int    `json:"raw"`
+		WordsOK    int    `json:"words_ok"`
+		WordsWrong int    `json:"words_wrong"`
+	}
+	if meta == "" || json.Unmarshal([]byte(meta), &m) != nil {
+		return ""
+	}
+	var out strings.Builder
+	if m.Mode != "" {
+		out.WriteString("  " + controlChars.ReplaceAllString(m.Mode, " "))
+	}
+	if m.Acc > 0 {
+		fmt.Fprintf(&out, "  %d%%", m.Acc)
+	}
+	if m.Raw > 0 {
+		fmt.Fprintf(&out, "  bruto %d", m.Raw)
+	}
+	if total := m.WordsOK + m.WordsWrong; total > 0 {
+		fmt.Fprintf(&out, "  %d/%d palavras", m.WordsOK, total)
+	}
+	return out.String()
 }
 
 // backup é o `games backup [arquivo]`.
