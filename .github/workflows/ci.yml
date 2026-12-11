@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+    # O PR de release do release-please só mexe nestes dois arquivos: o código já
+    # passou pelo CI no push da main, e assim o PR não fica esperando aprovação.
+    paths-ignore:
+      - CHANGELOG.md
+      - .release-please-manifest.json
 
 permissions:
   contents: read
