@@ -98,6 +98,7 @@ func TestList(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^snake\tcobrinha`).MatchString(got.out) {
 		t.Errorf("list deveria ser nome<TAB>descrição: %q", got.out)
 	}
+	contains(t, got.out, "typer\tteste de digitação", "o typer na lista")
 	expect(t, newRig(t).run("list", "x"), 2)
 }
 
@@ -107,6 +108,10 @@ func TestSize(t *testing.T) {
 		{"com painel", "200", "40", "68 40\n"},
 		{"sem espaço para o painel, a largura toda", "50", "40", "50 40\n"},
 		{"pequeno demais para o tabuleiro, o que recebeu", "10", "5", "10 5\n"},
+	}
+	typer := newRig(t).run("size", "typer", "80", "24")
+	if expect(t, typer, 0); typer.out != "80 24\n" {
+		t.Errorf("o typer usa o terminal todo: %q", typer.out)
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -241,16 +246,20 @@ func TestScores(t *testing.T) {
 	if _, err := store.Record("snake", 3, 10, nil); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := store.Record("typer", 61, 30, map[string]any{"mode": "pt tempo 30s", "acc": 96, "raw": 66, "words_ok": 29, "words_wrong": 2}); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
+	contains(t, r.run("scores", "typer").out, "0m30s  pt tempo 30s  96%  bruto 66  29/31 palavras\n", "o meta no fim da linha")
 	got = r.run("scores", "snake")
 	expect(t, got, 0)
 	if !regexp.MustCompile(`^snake\n {2} 1\. {6}7  \S+ \S+  1m35s\n {2} 2\. {6}3 `).MatchString(got.out) {
 		t.Errorf("top mal formatado:\n%s", got.out)
 	}
 	all := r.run("scores")
-	if all.out != got.out {
+	if !strings.HasPrefix(all.out, got.out) {
 		t.Errorf("scores sem jogo deveria listar os jogos com partidas:\n%s", all.out)
 	}
 }
@@ -368,7 +377,7 @@ func TestMenuShowsRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := r.app.menuItems(store)
-	if len(items) != 1 || !strings.HasPrefix(items[0].Detail, "recorde 42 · cobrinha") {
+	if len(items) != 2 || !strings.HasPrefix(items[0].Detail, "recorde 42 · cobrinha") {
 		t.Errorf("itens do menu: %+v", items)
 	}
 	if got := r.app.menuItems(nil); strings.Contains(got[0].Detail, "recorde") {

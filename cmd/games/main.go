@@ -117,6 +117,7 @@ func start(screen tcell.Screen) error {
 		return err
 	}
 	screen.EnableFocus()
+	screen.EnablePaste() // o typer descarta o que for colado
 	return nil
 }
 
