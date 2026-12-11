@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/hatus/games-cli/compare/v0.3.0...v0.4.0) (2026-12-11)
+
+
+### Funcionalidades
+
+* **typer:** adiciona teste de digitação ([61b96a3](https://github.com/hatus/games-cli/commit/61b96a3107c89611ee23afa1f0264fe787d3b6b8))
+
 ## [0.3.0](https://github.com/hatus/games-cli/compare/v0.2.0...v0.3.0) (2026-12-10)
 
 
