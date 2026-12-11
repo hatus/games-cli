@@ -89,9 +89,11 @@ countdown.
 
 `.github/workflows/release.yml` runs release-please on every push to `main`:
 it keeps a release PR open with the next version (from the Conventional
-Commits) and `CHANGELOG.md`. Merging that PR creates the tag and the GitHub
-release, and goreleaser attaches the binaries in the same job
-(`release.mode: keep-existing` keeps the release-please notes). Never tag by
+Commits) and `CHANGELOG.md`. Merging that PR creates the tag and a **draft**
+GitHub release (`draft` + `force-tag-creation`), and goreleaser attaches the
+binaries and publishes it in the same job (`use_existing_draft`;
+`release.mode: keep-existing` keeps the release-please notes), so
+`releases/latest` never points at a release without binaries. Never tag by
 hand nor edit `CHANGELOG.md` or `.release-please-manifest.json`; config in
 `release-please-config.json`. Archives are
 named `games_<os>_<arch>.tar.gz` with no version, so `install.sh` can fetch

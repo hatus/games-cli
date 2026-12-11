@@ -5,9 +5,11 @@
       "release-type": "go",
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
+      "draft": true,
+      "force-tag-creation": true,
       "changelog-path": "CHANGELOG.md",
       "pull-request-title-pattern": "chore: lança v${version}",
-      "pull-request-header": "Release preparado pelo release-please. O merge deste PR cria a tag e o release, e o goreleaser anexa os binários.",
+      "pull-request-header": "Release preparado pelo release-please. O merge deste PR cria a tag e o release em rascunho; o goreleaser anexa os binários e o publica.",
       "changelog-sections": [
         { "type": "feat", "section": "Funcionalidades" },
         { "type": "fix", "section": "Correções" },
