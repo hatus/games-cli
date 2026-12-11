@@ -215,8 +215,9 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// Record grava uma partida e devolve o id da linha.
-func (s *Store) Record(game string, points, durationS int, meta map[string]any) (int64, error) {
+// Record grava uma partida e devolve o id da linha. meta vira JSON (um mapa ou
+// um struct do jogo); nil não grava meta.
+func (s *Store) Record(game string, points, durationS int, meta any) (int64, error) {
 	if s == nil {
 		return 0, nil
 	}
@@ -227,13 +228,13 @@ func (s *Store) Record(game string, points, durationS int, meta map[string]any) 
 	return id, nil
 }
 
-func (s *Store) insert(game string, points, durationS int, meta map[string]any) (int64, error) {
-	var encoded any // NULL sem meta
-	if meta != nil {
-		b, err := json.Marshal(meta) // chaves em ordem alfabética
-		if err != nil {
-			return 0, err
-		}
+func (s *Store) insert(game string, points, durationS int, meta any) (int64, error) {
+	var encoded any              // NULL sem meta
+	b, err := json.Marshal(meta) // chaves de mapa em ordem alfabética
+	if err != nil {
+		return 0, err
+	}
+	if string(b) != "null" { // nil, inclusive um mapa nil
 		encoded = string(b)
 	}
 	// partidas distintas podem ter a mesma pontuação no mesmo milissegundo
@@ -261,11 +262,20 @@ func (s *Store) insert(game string, points, durationS int, meta map[string]any) 
 // Best é a maior pontuação do jogo; false se não há partidas ou se a consulta
 // falha (o jogo segue sem mostrar recorde).
 func (s *Store) Best(game string) (int, bool) {
+	return s.maxScore("SELECT MAX(score) FROM scores WHERE game = ?", game)
+}
+
+// BestOf é o Best só das partidas de um modo (meta.mode).
+func (s *Store) BestOf(game, mode string) (int, bool) {
+	return s.maxScore("SELECT MAX(score) FROM scores WHERE game = ? AND json_extract(meta, '$.mode') = ?", game, mode)
+}
+
+func (s *Store) maxScore(query string, args ...any) (int, bool) {
 	if s == nil {
 		return 0, false
 	}
 	var best sql.NullInt64
-	if err := s.db.QueryRow("SELECT MAX(score) FROM scores WHERE game = ?", game).Scan(&best); err != nil {
+	if err := s.db.QueryRow(query, args...).Scan(&best); err != nil {
 		return 0, false
 	}
 	return int(best.Int64), best.Valid
@@ -282,11 +292,21 @@ type Entry struct {
 
 // Top são as n melhores partidas do jogo; no empate, a mais antiga antes.
 func (s *Store) Top(game string, n int) ([]Entry, error) {
+	return s.entries(`FROM scores WHERE game = ? ORDER BY score DESC, played_at ASC LIMIT ?`, game, n)
+}
+
+// Of são todas as partidas de um modo (meta.mode), na ordem do Top.
+func (s *Store) Of(game, mode string) ([]Entry, error) {
+	return s.entries(`FROM scores WHERE game = ? AND json_extract(meta, '$.mode') = ?
+		ORDER BY score DESC, played_at ASC`, game, mode)
+}
+
+// entries lê as partidas que from (do FROM em diante) escolhe.
+func (s *Store) entries(from string, args ...any) ([]Entry, error) {
 	if s == nil {
 		return nil, nil
 	}
-	rows, err := s.db.Query(`SELECT id, score, played_at, COALESCE(duration_s, 0), COALESCE(meta, '')
-		FROM scores WHERE game = ? ORDER BY score DESC, played_at ASC LIMIT ?`, game, n)
+	rows, err := s.db.Query(`SELECT id, score, played_at, COALESCE(duration_s, 0), COALESCE(meta, '') `+from, args...)
 	if err != nil {
 		return nil, err
 	}
