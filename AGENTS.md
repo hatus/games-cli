@@ -43,7 +43,7 @@ go test -race ./...
 bash scripts/test-install.sh                 # install.sh against a local release
 shellcheck install.sh scripts/*.sh
 goreleaser release --snapshot --clean        # 4 binaries in dist/
-make gif                                     # re-record docs/assets/snake.gif (vhs, python3)
+make gif                                     # re-record the README GIFs and stills in docs/assets/ (vhs, python3)
 ```
 
 Environment overrides used by tests and manual runs: `GAMES_CLI_CONF` (config
@@ -59,15 +59,16 @@ first two to temporary paths when running the game by hand: the real
 | `internal/config/` | schema (flat dotted keys), defaults → `games.yaml` → `<game>.yaml`, validation with warnings; `save.go` edits `<game>.yaml` keeping comments |
 | `internal/score/` | SQLite scores, `PRAGMA user_version` migrations, WAL |
 | `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1 |
-| `internal/input/` | tcell events → typed events (arrows, WASD/hjkl, pause, focus) |
+| `internal/input/` | tcell events → typed events: `Translate` (arrows, WASD/hjkl, pause, focus) and `Typing` (every printable rune, Backspace, paste) |
 | `internal/canvas/` | cell writer over tcell; writing on half of a wide glyph erases the whole glyph |
 | `internal/loop/` | fixed tick, pause states (`running`/`paused`/`resuming`), injectable clock |
-| `internal/ui/` | boxes, pause, countdown, help, `Sair?`, "terminal pequeno", game over, menu, settings dialog (`settings.go`); every notice box goes through `dialog.go` |
-| `internal/game/` | `Game` and `Env`, the contract between `games` and each game |
+| `internal/ui/` | boxes, pause, countdown, help, `Sair?`, "terminal pequeno", game over, menu, settings dialog (`settings.go`), typing result (`typing.go`); every notice box goes through `dialog.go` |
+| `internal/game/` | `Game` and `Env`, the contract between `games` and each game; `run.go` is the one event loop every game uses |
 | `internal/game/snake/` | `rules.go` (pure, injectable RNG), `session.go` (state machine, no tty), `draw.go`, `settings.go` (dialog rows), `sound.go`, `play.go` |
+| `internal/game/typer/` | typing test: `rules.go` (pure, injectable RNG, no clock), `session.go` (state machine, no tty), `draw.go`, `records.go` (history screen), `play.go`, `words/*.txt` (lists written for this repo: never copy another program's) |
 | `internal/screentest/` | tcell `SimulationScreen` helpers for tests |
 | `install.sh` | release download + sha256 + install (bash 3.2, body inside `main`) |
-| `scripts/demo/` | README GIF: `snake.tape` (vhs), `autopilot.py` (pty proxy that steers the snake by reading the screen with `pyte`; it finds the snake by the `draw.go` colors, so update it when the drawing changes), fake `games` wrapper, recording config. Dev-only, never shipped |
+| `scripts/demo/` | README GIFs and stills: `snake.tape` and `typer.tape` (vhs, each saves a GIF and a PNG), `autopilot.py` (pty proxy that plays by reading the screen with `pyte`: it finds the snake by the `draw.go` colors and the typer cursor by reverse video, so update it when the drawing changes), fake `games` wrapper, recording config. Dev-only, never shipped |
 
 ## Adding a game
 
