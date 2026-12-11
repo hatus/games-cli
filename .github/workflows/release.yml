@@ -2,19 +2,21 @@ name: release
 
 # A cada push na main, o release-please abre ou atualiza o PR de release
 # (versão calculada dos Conventional Commits + CHANGELOG.md). O merge desse PR
-# cria a tag e o release, e o goreleaser anexa os binários no mesmo job: uma
-# tag criada com o GITHUB_TOKEN não dispararia outro workflow.
+# cria a tag e o release em rascunho, e o goreleaser anexa os binários e publica
+# no mesmo job: uma tag criada com o GITHUB_TOKEN não dispararia outro workflow.
 #
-# Se o goreleaser falhar depois de o release existir, rodar o job de novo não
-# adianta (o release-please já marcou o PR como lançado): dispare este workflow
-# à mão (workflow_dispatch) com a tag, e ele só refaz e anexa os binários.
+# Se o goreleaser falhar, o release fica em rascunho (o install.sh segue na
+# versão anterior) e rodar o job de novo não adianta (o release-please já marcou
+# o PR como lançado): dispare este workflow à mão (workflow_dispatch) com a tag,
+# e ele só refaz os binários e publica o rascunho. Não use numa tag cujo release
+# já está publicado.
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag já lançada cujos binários faltam (ex.: v0.3.0)"
+        description: "Tag cujo release ficou em rascunho (ex.: v0.3.0)"
         required: true
         type: string
 
