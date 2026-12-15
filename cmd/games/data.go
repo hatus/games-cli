@@ -53,7 +53,7 @@ func scoresReport(store *score.Store, names []string) (string, error) {
 		if i > 0 {
 			out.WriteString("\n")
 		}
-		out.WriteString(name + "\n")
+		out.WriteString(printable(name) + "\n")
 		top, err := store.Top(name, scoresShown)
 		if err != nil {
 			return "", err
@@ -63,11 +63,14 @@ func scoresReport(store *score.Store, names []string) (string, error) {
 		}
 		for rank, entry := range top {
 			fmt.Fprintf(&out, "  %2d. %6d  %s  %dm%02ds%s\n",
-				rank+1, entry.Score, score.LocalTime(entry.PlayedAt), entry.DurationS/60, entry.DurationS%60, metaSuffix(entry.Meta))
+				rank+1, entry.Score, printable(score.LocalTime(entry.PlayedAt)), entry.DurationS/60, entry.DurationS%60, metaSuffix(entry.Meta))
 		}
 	}
 	return out.String(), nil
 }
+
+// printable troca por espaço os caracteres de controle de um texto do banco.
+func printable(text string) string { return controlChars.ReplaceAllString(text, " ") }
 
 // metaSuffix é o que a partida guardou em meta e cabe no fim da linha do `games
 // scores`: modo, precisão (acc), ppm bruto (raw) e palavras certas do total. O
@@ -85,7 +88,7 @@ func metaSuffix(meta string) string {
 	}
 	var out strings.Builder
 	if details.Mode != "" {
-		out.WriteString("  " + controlChars.ReplaceAllString(details.Mode, " "))
+		out.WriteString("  " + printable(details.Mode))
 	}
 	if details.Acc > 0 {
 		fmt.Fprintf(&out, "  %d%%", details.Acc)

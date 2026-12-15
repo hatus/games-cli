@@ -24,6 +24,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -129,9 +130,14 @@ func (a *app) out(text string) {
 	}
 }
 
-// say escreve uma mensagem do games no stderr.
+// unsafeInMessage são os caracteres de controle fora TAB e quebra de linha.
+var unsafeInMessage = regexp.MustCompile(`[\x00-\x08\x0b-\x1f\x7f-\x9f]+`)
+
+// say escreve uma mensagem do games no stderr. Os erros citam texto de fora
+// (um backup, o banco, a config): nada de escape no terminal.
 func (a *app) say(format string, args ...any) {
-	_, _ = fmt.Fprintf(a.stderr, "games: "+format+"\n", args...)
+	message := unsafeInMessage.ReplaceAllString(fmt.Sprintf(format, args...), " ")
+	_, _ = io.WriteString(a.stderr, "games: "+message+"\n")
 }
 
 // fail escreve o erro no stderr e devolve o código de saída.

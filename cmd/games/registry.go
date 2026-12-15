@@ -17,8 +17,9 @@ var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 var reserved = []string{"list", "size", "scores", "backup", "restore", "help"}
 
 // controlChars sai da descrição: o `games list` é uma linha por jogo, com TAB
-// entre o nome e a descrição.
-var controlChars = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
+// entre o nome e a descrição. Sai também do que o `games scores` lê do banco,
+// que pode vir de um backup adulterado: nada de escape no terminal.
+var controlChars = regexp.MustCompile(`[\x00-\x1f\x7f-\x9f]+`)
 
 // registry são os jogos do binário, em ordem de nome, com a descrição já limpa.
 type registry []game.Game

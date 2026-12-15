@@ -1,7 +1,9 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"os"
@@ -439,5 +441,57 @@ func TestFocusOutPausesTheGame(t *testing.T) {
 		expect(t, got, 0)
 	case <-time.After(3 * time.Second):
 		t.Fatal("a partida não saiu")
+	}
+}
+
+// Um backup adulterado pode trazer sequências de escape no banco: nada disso
+// pode chegar ao terminal.
+func TestScoresStripsControlChars(t *testing.T) {
+	testRig := newRig(t)
+	store, err := score.Open(score.DefaultPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.DB().ExecContext(context.Background(),
+		"INSERT INTO scores (game, score, played_at, duration_s) VALUES (?, 1, ?, 1)",
+		"snake\x1b[2J", "\x1b]0;titulo\x07\u009b31m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	got := testRig.run("scores")
+	expect(t, got, 0)
+	if strings.ContainsAny(got.out, "\x1b\x07\u009b") {
+		t.Errorf("saída com caracteres de controle: %q", got.out)
+	}
+}
+
+// O nome de uma entrada do .tar.gz vai na mensagem de recusa: um arquivo
+// adulterado não pode mandar escape ao terminal por ali.
+func TestRestoreStripsControlChars(t *testing.T) {
+	testRig := newRig(t)
+	var archive bytes.Buffer
+	compressed := gzip.NewWriter(&archive)
+	writer := tar.NewWriter(compressed)
+	header := &tar.Header{Name: "x\x1b]0;titulo\x07\u009b31m", Typeflag: tar.TypeReg, Mode: 0o644}
+	if err := writer.WriteHeader(header); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(writer.Close(), compressed.Close()); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(testRig.dir, "ruim.tar.gz")
+	if err := os.WriteFile(file, archive.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got := testRig.run("restore", file)
+	expect(t, got, 1)
+	contains(t, got.err, "entrada inesperada", "recusa")
+	if strings.ContainsAny(got.err, "\x1b\x07\u009b") {
+		t.Errorf("erro com caracteres de controle: %q", got.err)
 	}
 }
