@@ -55,7 +55,7 @@ func (s *Session) finish(result Result) {
 	if s.store != nil {
 		recorded := s.record(nil)
 		beatsBest := !s.hasBest || over.Score > s.best
-		over.NewBest = recorded && over.Score > 0 && beatsBest
+		over.NewBest = recorded && over.Score > 0 && beatsBest && !s.isBestUnknown
 		s.top = s.loadTop()
 	}
 	s.over = &over

@@ -91,7 +91,7 @@ func TestRecordAndQuery(t *testing.T) {
 	if err := s.DB().QueryRow("PRAGMA journal_mode").Scan(&mode); err != nil || mode != "wal" {
 		t.Errorf("journal_mode: %q %v", mode, err)
 	}
-	if _, ok := s.Best("snake"); ok {
+	if _, ok, _ := s.Best("snake"); ok {
 		t.Error("sem partidas não há recorde")
 	}
 
@@ -102,8 +102,8 @@ func TestRecordAndQuery(t *testing.T) {
 	record(t, s, "snake", 5, 31, nil)
 	record(t, s, "outro", 99, 1, nil)
 
-	if best, ok := s.Best("snake"); !ok || best != 12 {
-		t.Errorf("Best: %d %v", best, ok)
+	if best, ok, err := s.Best("snake"); err != nil || !ok || best != 12 {
+		t.Errorf("Best: %d %v %v", best, ok, err)
 	}
 	got := top(t, s, "snake", 10)
 	if !slices.Equal(points(got), []int{12, 5, 5}) {
@@ -206,7 +206,7 @@ func TestNewerDatabaseIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = open(t, path)
-	if best, _ := s.Best("snake"); best != 12 {
+	if best, _, _ := s.Best("snake"); best != 12 {
 		t.Errorf("os dados persistem: %d", best)
 	}
 	if _, err := s.DB().Exec("PRAGMA user_version = 7"); err != nil {
@@ -246,7 +246,7 @@ func TestUnavailableStoreDoesNothing(t *testing.T) {
 	if id, err := s.Record("snake", 1, 1, nil); id != 0 || err != nil {
 		t.Errorf("Record: %d %v", id, err)
 	}
-	if _, ok := s.Best("snake"); ok {
+	if _, ok, _ := s.Best("snake"); ok {
 		t.Error("Best")
 	}
 	if entries, err := s.Top("snake", 10); entries != nil || err != nil {
@@ -291,7 +291,7 @@ func TestReadsLegacyDatabase(t *testing.T) {
 		t.Errorf("linha: %+v, esperava %+v", got[0], want)
 	}
 	record(t, s, "snake", 50, 1, nil)
-	if best, _ := s.Best("snake"); best != 50 {
+	if best, _, _ := s.Best("snake"); best != 50 {
 		t.Errorf("grava por cima do banco antigo: %d", best)
 	}
 }
@@ -408,21 +408,43 @@ func TestBestByMode(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if best, ok := store.BestByMode("typer", "pt tempo 30s"); !ok || best != 55 {
+	if best, ok, _ := store.BestByMode("typer", "pt tempo 30s"); !ok || best != 55 {
 		t.Errorf("BestByMode 30s: %d %v, esperava 55", best, ok)
 	}
-	if _, ok := store.BestByMode("typer", "en tempo 30s"); ok {
+	if _, ok, _ := store.BestByMode("typer", "en tempo 30s"); ok {
 		t.Error("BestByMode de um modo sem partidas")
 	}
 	// a partida sem meta (um mapa nil) não grava "null"
 	if top, err := store.Top("typer", 1); err != nil || top[0].Meta != "" {
 		t.Errorf("meta de um mapa nil: %+v %v", top, err)
 	}
-	if best, _ := store.Best("typer"); best != 90 {
+	if best, _, _ := store.Best("typer"); best != 90 {
 		t.Errorf("Best: %d, esperava 90", best)
 	}
 	entries, err := store.ByMode("typer", "pt tempo 30s")
 	if err != nil || len(entries) != 2 || entries[0].Score != 55 || entries[1].Score != 40 {
 		t.Errorf("Of: %+v %v, esperava 55 e 40", entries, err)
+	}
+}
+
+func TestBestByModeReportsUnreadableMeta(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "scores.db"))
+	_, err := s.DB().Exec(`INSERT INTO scores (game, score, played_at, duration_s, meta)
+		VALUES ('typer', 40, '2026-01-01T00:00:00Z', 30, 'não é json')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.BestByMode("typer", "pt tempo 30s"); err == nil || ok {
+		t.Errorf("meta ilegível deveria dar erro, deu ok=%v err=%v", ok, err)
+	}
+}
+
+func TestBestReportsClosedDatabase(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "scores.db"))
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Best("snake"); err == nil {
+		t.Error("banco fechado deveria dar erro")
 	}
 }

@@ -166,7 +166,7 @@ func TestTimeTest(t *testing.T) {
 	fixture.contains("Novo recorde!")
 	fixture.contains("pt tempo 30s")
 
-	best, ok := fixture.store.BestByMode(gameName, "pt tempo 30s")
+	best, ok, _ := fixture.store.BestByMode(gameName, "pt tempo 30s")
 	check(t, ok, true, "gravado")
 	check(t, best, fixture.session.result.WPM, "pontos")
 
@@ -206,7 +206,7 @@ func TestCancel(t *testing.T) {
 	fixture.answer(3)
 	fixture.send(input.Tab)
 	check(t, fixture.session.test.current, 0, "Tab recomeça")
-	if _, ok := fixture.store.Best(gameName); ok {
+	if _, ok, _ := fixture.store.Best(gameName); ok {
 		t.Error("teste cancelado não grava")
 	}
 	check(t, fixture.send(input.Esc), true, "Esc parado sai")
@@ -415,4 +415,28 @@ func TestRecordsSelectsLastTest(t *testing.T) {
 	fixture.send(input.Records)
 	check(t, fixture.session.history.cursor, 2, "o teste que acabou de ser feito")
 	fixture.contains("#  ppm  prec  data")
+}
+
+func TestUnreadableBestNeverClaimsRecord(t *testing.T) {
+	fixture := newFixture(t, 80, 24)
+	_, err := fixture.store.DB().Exec(`INSERT INTO scores (game, score, played_at, duration_s, meta)
+		VALUES (?, 999, '2026-01-01T00:00:00Z', 30, 'não é json')`, gameName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.session.loadBest() // o recorde não dá para ler
+	check(t, len(fixture.warnings), 1, "avisos ao ler o recorde")
+	fixture.send(input.Up, input.Down) // cada troca de opção relê o recorde
+	check(t, len(fixture.warnings), 1, "avisos depois de trocar a opção")
+	fixture.answer(6)
+	fixture.now = fixture.now.Add(30 * time.Second)
+	fixture.write("x")
+	check(t, fixture.session.state, done, "acabou")
+	if fixture.session.result.NewBest {
+		t.Error("sem ler o recorde anterior, não dá para dizer que este é novo")
+	}
+	fixture.session.Draw()
+	if strings.Contains(fixture.screen(), "Novo recorde!") {
+		t.Error("a tela anuncia um recorde que ninguém conferiu")
+	}
 }

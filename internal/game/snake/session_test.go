@@ -308,6 +308,17 @@ func TestNewBestOnlyWhenBeatingRecord(t *testing.T) {
 	check(t, len(fixture.saved()), 3, "partidas gravadas")
 }
 
+func TestUnknownBestNeverClaimsRecord(t *testing.T) {
+	fixture := newFixture(t, options{})
+	fixture.session.isBestUnknown = true // a leitura do recorde falhou
+	fixture.scored(5)
+	fixture.session.finish(Died)
+	if fixture.session.over.NewBest {
+		t.Error("sem ler o recorde anterior, não dá para dizer que este é novo")
+	}
+	check(t, len(fixture.saved()), 1, "a partida ainda é gravada")
+}
+
 func TestFinishFillsTop(t *testing.T) {
 	fixture := newFixture(t, options{})
 	if len(fixture.session.top) != 0 || fixture.session.top == nil {

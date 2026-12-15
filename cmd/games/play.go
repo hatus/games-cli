@@ -85,7 +85,8 @@ func (a *app) menuItems(store *score.Store) []ui.Item {
 	items := make([]ui.Item, len(a.games))
 	for i, entry := range a.games {
 		items[i] = ui.Item{Label: entry.Name, Detail: entry.Description}
-		if best, ok := store.Best(entry.Name); ok {
+		// sem recorde legível, o menu só não mostra o número
+		if best, ok, err := store.Best(entry.Name); ok && err == nil {
 			items[i].Detail = "recorde " + strconv.Itoa(best) + " · " + entry.Description
 		}
 	}

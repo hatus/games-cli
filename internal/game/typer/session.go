@@ -48,18 +48,20 @@ type Session struct {
 	now    func() time.Time
 	rand   func(bound int) int
 
-	choice    choice
-	option    optionField // a opção que ↑↓ trocam
-	test      *test
-	state     state
-	start     time.Time
-	result    ui.TypingResult
-	best      int
-	hasBest   bool
-	isPasting bool
-	notice    string
-	history   history // o que a tela de recordes mostra
-	lastID    int64   // o recorde do último teste; 0 se não foi gravado
+	choice        choice
+	option        optionField // a opção que ↑↓ trocam
+	test          *test
+	state         state
+	start         time.Time
+	result        ui.TypingResult
+	best          int
+	hasBest       bool
+	isBestUnknown bool // a leitura do recorde falhou: nenhum teste pode se dizer recorde
+	hasWarnedBest bool // a falha ao ler o recorde já virou aviso: só um por sessão
+	isPasting     bool
+	notice        string
+	history       history // o que a tela de recordes mostra
+	lastID        int64   // o recorde do último teste; 0 se não foi gravado
 }
 
 func newSession(canvas canvas.Canvas, env game.Env, dependencies deps) *Session {
@@ -235,7 +237,15 @@ func (s *Session) reset() {
 	s.state, s.notice = idle, ""
 }
 
-func (s *Session) loadBest() { s.best, s.hasBest = s.store.BestByMode(gameName, s.choice.label()) }
+func (s *Session) loadBest() {
+	var err error
+	s.best, s.hasBest, err = s.store.BestByMode(gameName, s.choice.label())
+	s.isBestUnknown = err != nil
+	if err != nil && !s.hasWarnedBest {
+		s.warn("typer: " + err.Error())
+		s.hasWarnedBest = true
+	}
+}
 
 func (s *Session) deadline() time.Time {
 	return s.start.Add(time.Duration(s.choice.seconds) * time.Second)
@@ -280,7 +290,7 @@ func (s *Session) saveRecord(result ui.TypingResult, seconds int) (isNewBest boo
 		return false
 	}
 	s.lastID = id
-	if s.hasBest && result.WPM <= s.best {
+	if s.isBestUnknown || s.hasBest && result.WPM <= s.best {
 		return false
 	}
 	s.best, s.hasBest = result.WPM, true

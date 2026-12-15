@@ -260,26 +260,27 @@ func (s *Store) insert(game string, points, durationS int, meta any) (int64, err
 	return 0, errors.New("nenhuma linha inserida após cinco tentativas")
 }
 
-// Best é a maior pontuação do jogo; false se não há partidas ou se a consulta
-// falha (o jogo segue sem mostrar recorde).
-func (s *Store) Best(game string) (int, bool) {
+// Best é a maior pontuação do jogo; false se não há partidas. Com erro na
+// consulta, quem chama não sabe o recorde e não pode anunciar um novo.
+func (s *Store) Best(game string) (int, bool, error) {
 	return s.maxScore("SELECT MAX(score) FROM scores WHERE game = ?", game)
 }
 
-// BestByMode é o Best só das partidas de um modo (meta.mode).
-func (s *Store) BestByMode(game, mode string) (int, bool) {
+// BestByMode é o Best só das partidas de um modo (meta.mode). Uma partida com meta
+// que não é JSON faz a consulta falhar.
+func (s *Store) BestByMode(game, mode string) (int, bool, error) {
 	return s.maxScore("SELECT MAX(score) FROM scores WHERE game = ? AND json_extract(meta, '$.mode') = ?", game, mode)
 }
 
-func (s *Store) maxScore(query string, args ...any) (int, bool) {
+func (s *Store) maxScore(query string, args ...any) (int, bool, error) {
 	if s == nil {
-		return 0, false
+		return 0, false, nil
 	}
 	var best sql.NullInt64
 	if err := s.db.QueryRow(query, args...).Scan(&best); err != nil {
-		return 0, false
+		return 0, false, fmt.Errorf("não deu para ler o recorde (%s): %w", s.path, err)
 	}
-	return int(best.Int64), best.Valid
+	return int(best.Int64), best.Valid, nil
 }
 
 // Entry é uma partida gravada.
