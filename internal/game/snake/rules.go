@@ -13,6 +13,7 @@
 package snake
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"regexp"
 	"slices"
@@ -92,17 +93,17 @@ type Options struct {
 	Wrap          bool
 	Speed         Speed
 	Levels        Levels
-	// Rand devolve um número em [0, n).
-	Rand func(n int) int
+	// Rand devolve um número em [0, bound).
+	Rand func(bound int) int
 }
 
 // Game é o estado de uma partida.
 type Game struct {
 	width, height int
-	wrap          bool
+	canWrap       bool
 	speed         Speed
 	levels        Levels
-	rand          func(n int) int
+	rand          func(bound int) int
 
 	body     []Point // a cabeça é o primeiro
 	dir      Direction
@@ -115,25 +116,25 @@ type Game struct {
 }
 
 // New começa uma partida: 3 células no meio, andando para a direita.
-func New(o Options) *Game {
-	g := &Game{
-		width: o.Width, height: o.Height, wrap: o.Wrap,
-		speed: o.Speed, levels: o.Levels, rand: o.Rand, dir: Right,
+func New(opts Options) *Game {
+	game := &Game{
+		width: opts.Width, height: opts.Height, canWrap: opts.Wrap,
+		speed: opts.Speed, levels: opts.Levels, rand: opts.Rand, dir: Right,
 	}
-	if g.speed == (Speed{}) {
-		g.speed = DefaultSpeed
+	if game.speed == (Speed{}) {
+		game.speed = DefaultSpeed
 	}
-	if g.levels == (Levels{}) {
-		g.levels = DefaultLevels
+	if game.levels == (Levels{}) {
+		game.levels = DefaultLevels
 	}
-	if g.rand == nil {
-		g.rand = rand.IntN
+	if game.rand == nil {
+		game.rand = rand.IntN
 	}
 	for i := range initialLength {
-		g.body = append(g.body, Point{g.width/2 - i, g.height / 2})
+		game.body = append(game.body, Point{game.width/2 - i, game.height / 2})
 	}
-	g.placeFruit()
-	return g
+	game.placeFruit()
+	return game
 }
 
 // Width é a largura do tabuleiro em células.
@@ -162,20 +163,20 @@ func (g *Game) Level() int { return 1 + g.fruits/max(g.levels.Fruits, 1) }
 
 // Speed são os passos por segundo agora. Max abaixo de Start fica no Start.
 func (g *Game) Speed() int {
-	v := g.speed.Start + (g.Level()-1)*g.levels.SpeedStep
-	return min(v, max(g.speed.Start, g.speed.Max))
+	speed := g.speed.Start + (g.Level()-1)*g.levels.SpeedStep
+	return min(speed, max(g.speed.Start, g.speed.Max))
 }
 
 // Turn enfileira uma virada.
-func (g *Game) Turn(d Direction) {
+func (g *Game) Turn(direction Direction) {
 	last := g.dir
-	if n := len(g.queue); n > 0 {
-		last = g.queue[n-1]
+	if queued := len(g.queue); queued > 0 {
+		last = g.queue[queued-1]
 	}
-	if d == last || d == last.opposite() || len(g.queue) >= maxQueued {
+	if direction == last || direction == last.opposite() || len(g.queue) >= maxQueued {
 		return
 	}
-	g.queue = append(g.queue, d)
+	g.queue = append(g.queue, direction)
 }
 
 // Step anda um passo. Com a partida encerrada, repete o resultado final.
@@ -186,21 +187,21 @@ func (g *Game) Step() Result {
 	if len(g.queue) > 0 {
 		g.dir, g.queue = g.queue[0], g.queue[1:]
 	}
-	d := g.dir.delta()
-	next := Point{g.body[0].X + d.X, g.body[0].Y + d.Y}
-	outside := next.X < 0 || next.Y < 0 || next.X >= g.width || next.Y >= g.height
-	if outside {
-		if !g.wrap {
+	offset := g.dir.delta()
+	next := Point{g.body[0].X + offset.X, g.body[0].Y + offset.Y}
+	isOutside := next.X < 0 || next.Y < 0 || next.X >= g.width || next.Y >= g.height
+	if isOutside {
+		if !g.canWrap {
 			g.outcome = Died
 			return Died
 		}
 		// o % do Go mantém o sinal: soma o tamanho antes
 		next = Point{(next.X + g.width) % g.width, (next.Y + g.height) % g.height}
 	}
-	eats := g.hasFruit && next == g.fruit
+	isEating := g.hasFruit && next == g.fruit
 	// a ponta da cauda sai do lugar neste passo, a não ser que a cobrinha cresça
 	solid := g.body
-	if !eats {
+	if !isEating {
 		solid = g.body[:len(g.body)-1]
 	}
 	if slices.Contains(solid, next) {
@@ -208,7 +209,7 @@ func (g *Game) Step() Result {
 		return Died
 	}
 	g.body = append([]Point{next}, solid...)
-	if !eats {
+	if !isEating {
 		return Moved
 	}
 	g.score += g.Level() // antes de contar a fruta: vale o nível de antes dela
@@ -223,14 +224,14 @@ func (g *Game) Step() Result {
 // placeFruit sorteia uma célula livre; false se não há nenhuma.
 func (g *Game) placeFruit() bool {
 	busy := make(map[Point]bool, len(g.body))
-	for _, p := range g.body {
-		busy[p] = true
+	for _, point := range g.body {
+		busy[point] = true
 	}
 	var free []Point
 	for y := range g.height {
 		for x := range g.width {
-			if p := (Point{x, y}); !busy[p] {
-				free = append(free, p)
+			if point := (Point{x, y}); !busy[point] {
+				free = append(free, point)
 			}
 		}
 	}
@@ -247,26 +248,36 @@ func Need(width, height int) (cols, rows int) { return cellCols*width + frameCol
 
 var fixedBoard = regexp.MustCompile(`^(\d+)x(\d+)$`)
 
+// parseBoard lê um tabuleiro fixo "LxA"; isFixed é false para qualquer outro
+// valor, o automático. Lado que não cabe num int vale 0.
+func parseBoard(board string) (width, height int, isFixed bool) {
+	match := fixedBoard.FindStringSubmatch(board)
+	if match == nil {
+		return 0, 0, false
+	}
+	width, _ = strconv.Atoi(match[1])
+	height, _ = strconv.Atoi(match[2])
+	return width, height, true
+}
+
+// formatBoard escreve um tabuleiro fixo como parseBoard o lê.
+func formatBoard(width, height int) string { return fmt.Sprintf("%dx%d", width, height) }
+
 // BoardSize resolve o tamanho do tabuleiro para uma janela de rows x cols.
 // "LxA" é fixo (nunca abaixo do mínimo). Qualquer outro valor é automático:
 // altura = toda a janela; largura = metade da altura (retrato, como um celular),
-// presa entre aw.Min e aw.Max (Max abaixo de Min vale Min) e ao que cabe.
+// presa entre autoWidth.Min e autoWidth.Max (Max abaixo de Min vale Min) e ao que cabe.
 // ok é false se não dá nem o mínimo.
-func BoardSize(board string, rows, cols int, aw AutoWidth) (width, height int, ok bool) {
-	if m := fixedBoard.FindStringSubmatch(board); m != nil {
-		w, errW := strconv.Atoi(m[1])
-		h, errH := strconv.Atoi(m[2])
-		if errW != nil || errH != nil {
-			return 0, 0, false
-		}
-		return max(w, MinWidth), max(h, MinHeight), true
+func BoardSize(board string, rows, cols int, autoWidth AutoWidth) (width, height int, ok bool) {
+	if fixedWidth, fixedHeight, isFixed := parseBoard(board); isFixed {
+		return max(fixedWidth, MinWidth), max(fixedHeight, MinHeight), true
 	}
 	height = rows - chromeRows
-	lo := max(aw.Min, MinWidth)
-	hi := max(aw.Max, lo)
-	width = min(max((height+1)/2, lo), hi)
+	minWidth := max(autoWidth.Min, MinWidth)
+	maxWidth := max(autoWidth.Max, minWidth)
+	width = min(max((height+1)/2, minWidth), maxWidth)
 	width = min(width, (cols-frameCols)/cellCols)
-	if width < lo || height < MinHeight {
+	if width < minWidth || height < MinHeight {
 		return 0, 0, false
 	}
 	return width, height, true

@@ -67,14 +67,14 @@ type app struct {
 
 func main() {
 	ctx, signalCode := notifySignals()
-	a := &app{
+	application := &app{
 		ctx: ctx, signalCode: signalCode,
 		stdout: os.Stdout, stderr: os.Stderr,
 		games:      newRegistry(builtinGames()...),
 		isTTY:      stdinAndStdoutAreTerminals,
 		openScreen: openScreen,
 	}
-	os.Exit(a.run(os.Args[1:]))
+	os.Exit(application.run(os.Args[1:]))
 }
 
 // notifySignals cancela o contexto no primeiro SIGINT, SIGTERM ou SIGHUP e guarda
@@ -87,7 +87,7 @@ func notifySignals() (context.Context, func() int) {
 	var first atomic.Int32
 	go func() {
 		for sig := range signals {
-			if n, ok := sig.(syscall.Signal); ok && first.CompareAndSwap(0, int32(n)) {
+			if number, ok := sig.(syscall.Signal); ok && first.CompareAndSwap(0, int32(number)) {
 				cancel()
 			}
 		}
@@ -153,38 +153,51 @@ func (a *app) run(args []string) (code int) {
 	if len(args) == 0 {
 		return a.menu()
 	}
-	cmd, rest := args[0], args[1:]
+	name, rest := args[0], args[1:]
+	if command, ok := commands[name]; ok {
+		return command(a, rest)
+	}
 	switch {
-	case cmd == "-h" || cmd == "--help" || cmd == "help":
-		a.out(help)
-		return 0
-	case cmd == "--version":
-		if len(rest) > 0 {
-			return a.fail(2, "uso: games --version")
-		}
-		a.out("games " + version + "\n")
-		return 0
-	case cmd == "list":
-		if len(rest) > 0 {
-			return a.fail(2, "uso: games list")
-		}
-		a.out(a.games.list())
-		return 0
-	case cmd == "size":
-		return a.size(rest)
-	case cmd == "scores":
-		if len(rest) > 1 {
-			return a.fail(2, "uso: games scores [jogo]")
-		}
-		return a.scores(rest)
-	case cmd == "backup":
-		return a.backup(rest)
-	case cmd == "restore":
-		return a.restore(rest)
-	case strings.HasPrefix(cmd, "-"):
-		return a.fail(2, "opção desconhecida: %s\n%s", cmd, help)
+	case strings.HasPrefix(name, "-"):
+		return a.fail(2, "opção desconhecida: %s\n%s", name, help)
 	case len(rest) > 0:
 		return a.fail(2, "uso: games <nome>")
 	}
-	return a.play(cmd)
+	return a.play(name)
+}
+
+// commands são os subcomandos do `games`. Um novo entra aqui, no texto de help
+// e em reserved.
+var commands = map[string]func(a *app, args []string) int{
+	"-h":        (*app).showHelp,
+	"--help":    (*app).showHelp,
+	"help":      (*app).showHelp,
+	"--version": (*app).showVersion,
+	"list":      (*app).list,
+	"size":      (*app).size,
+	"scores":    (*app).scores,
+	"backup":    (*app).backup,
+	"restore":   (*app).restore,
+}
+
+func (a *app) showHelp([]string) int {
+	a.out(help)
+	return 0
+}
+
+func (a *app) showVersion(args []string) int {
+	if len(args) > 0 {
+		return a.fail(2, "uso: games --version")
+	}
+	a.out("games " + version + "\n")
+	return 0
+}
+
+// list é o `games list`.
+func (a *app) list(args []string) int {
+	if len(args) > 0 {
+		return a.fail(2, "uso: games list")
+	}
+	a.out(a.games.list())
+	return 0
 }

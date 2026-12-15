@@ -37,45 +37,45 @@ type entry struct {
 
 // history é o que a tela de recordes mostra, lido uma vez ao abri-la.
 type history struct {
-	back        state // a tela de onde se veio
-	unavailable bool  // sem banco, ou a leitura falhou
-	top         []entry
-	cursor      int
-	count       int
-	best        int
-	wpm         int // média
-	accuracy    int // média
+	back          state // a tela de onde se veio
+	isUnavailable bool  // sem banco, ou a leitura falhou
+	top           []entry
+	cursor        int
+	count         int
+	best          int
+	wpm           int // média
+	accuracy      int // média
 }
 
 func (s *Session) openRecords() {
-	h := history{back: s.state, unavailable: s.store == nil}
-	entries, err := s.store.Of(gameName, s.choice.label())
+	view := history{back: s.state, isUnavailable: s.store == nil}
+	entries, err := s.store.ByMode(gameName, s.choice.label())
 	if err != nil {
 		s.warn("typer: os recordes não foram lidos: " + err.Error())
-		h.unavailable = true
+		view.isUnavailable = true
 	}
 	var wpm, accuracy int
-	for i, e := range entries {
-		item := entry{Entry: e}
-		_ = json.Unmarshal([]byte(e.Meta), &item.meta) // meta ilegível: tudo zero
-		wpm += e.Score
+	for i, saved := range entries {
+		item := entry{Entry: saved}
+		_ = json.Unmarshal([]byte(saved.Meta), &item.meta) // meta ilegível: tudo zero
+		wpm += saved.Score
 		accuracy += item.meta.Accuracy
 		if i < topShown {
-			if e.ID == s.lastID {
-				h.cursor = i
+			if saved.ID == s.lastID {
+				view.cursor = i
 			}
-			h.top = append(h.top, item)
+			view.top = append(view.top, item)
 		}
 	}
-	if n := len(entries); n > 0 {
-		h.count, h.best = n, entries[0].Score
-		h.wpm, h.accuracy = (wpm+n/2)/n, (accuracy+n/2)/n
+	if count := len(entries); count > 0 {
+		view.count, view.best = count, entries[0].Score
+		view.wpm, view.accuracy = (wpm+count/2)/count, (accuracy+count/2)/count
 	}
-	s.history, s.state = h, records
+	s.history, s.state = view, records
 }
 
-func (s *Session) recordsKey(ev input.Event) {
-	switch ev.Kind {
+func (s *Session) recordsKey(event input.Event) {
+	switch event.Kind {
 	case input.Esc:
 		s.state = s.history.back
 	case input.Up:
@@ -100,20 +100,20 @@ func pack(parts []string, width int) (lines []string) {
 
 // details é tudo o que o recorde guardou.
 func (e entry) details(width int) []string {
-	m := e.meta
+	meta := e.meta
 	words := "palavras —"
-	if total := m.WordsOK + m.WordsWrong; total > 0 {
-		words = fmt.Sprintf("palavras %d/%d", m.WordsOK, total)
+	if total := meta.WordsOK + meta.WordsWrong; total > 0 {
+		words = fmt.Sprintf("palavras %d/%d", meta.WordsOK, total)
 	}
 	// a data já está na lista; aqui entra só a hora
 	_, hour, _ := strings.Cut(score.LocalTime(e.PlayedAt), " ")
 	lines := pack([]string{
-		fmt.Sprintf("bruto %d", m.Raw), words,
+		fmt.Sprintf("bruto %d", meta.Raw), words,
 		fmt.Sprintf("duração %ds", e.DurationS), "às " + hour,
 	}, width)
 	return append(lines, pack([]string{
-		fmt.Sprintf("certas %d", m.CharsOK), fmt.Sprintf("erradas %d", m.CharsWrong),
-		fmt.Sprintf("a mais %d", m.CharsExtra), fmt.Sprintf("faltou %d", m.CharsMissed),
+		fmt.Sprintf("certas %d", meta.CharsOK), fmt.Sprintf("erradas %d", meta.CharsWrong),
+		fmt.Sprintf("a mais %d", meta.CharsExtra), fmt.Sprintf("faltou %d", meta.CharsMissed),
 	}, width)...)
 }
 
@@ -121,50 +121,74 @@ func (e entry) details(width int) []string {
 // os atalhos, tudo num bloco alinhado à esquerda. Em tela alta, a lista ganha
 // cabeçalho e os blocos, uma linha em branco entre eles.
 func (s *Session) drawRecords() {
-	h := &s.history
 	cols, rows := s.canvas.Size()
-	width := min(cols-2, maxWidth)
 	title := "Recordes · " + s.choice.label()
-
-	if h.unavailable || h.count == 0 {
-		message := "Nenhum teste neste modo ainda."
-		if h.unavailable {
-			message = "Recordes indisponíveis"
-		}
-		s.center(max(rows/2-2, 0), title, ui.Title)
-		s.center(rows/2, message, ui.Dim)
-		s.hints(rows-1, [][2]string{{"Esc", "volta"}})
+	if s.history.isUnavailable || s.history.count == 0 {
+		s.drawNoRecords(title, rows)
 		return
 	}
+	s.block(s.history.lines(title, min(cols-2, maxWidth), rows), rows-1)
+	s.hints(rows-1, []ui.Hint{{Key: "↑↓", Label: "escolhe"}, {Key: "Esc", Label: "volta"}})
+}
 
+// drawNoRecords diz por que não há lista a mostrar.
+func (s *Session) drawNoRecords(title string, rows int) {
+	message := "Nenhum teste neste modo ainda."
+	if s.history.isUnavailable {
+		message = "Recordes indisponíveis"
+	}
+	s.center(max(rows/2-2, 0), title, ui.Title)
+	s.center(rows/2, message, ui.Dim)
+	s.hints(rows-1, []ui.Hint{{Key: "Esc", Label: "volta"}})
+}
+
+// summary são os totais do modo, em linhas de até width colunas.
+func (h *history) summary(width int) []string {
 	tests := fmt.Sprintf("%d testes", h.count)
 	if h.count == 1 {
 		tests = "1 teste"
 	}
-	summary := pack([]string{
+	return pack([]string{
 		tests, fmt.Sprintf("melhor %d", h.best),
 		fmt.Sprintf("média %d ppm", h.wpm), fmt.Sprintf("precisão %d%%", h.accuracy),
 	}, width)
-	details := h.top[h.cursor].details(width)
+}
 
-	// título, totais, detalhes e atalhos são fixos; a lista fica com o resto, e o
-	// cabeçalho só entra se ainda sobrarem duas linhas de lista
-	room := rows - 1 - len(summary) - len(details) - 1
+// listShape é como a lista de recordes cabe na tela.
+type listShape struct {
+	hasHeader bool
+	hasGaps   bool // linha em branco entre os blocos
+	visible   int  // quantos recordes aparecem
+}
+
+// shapeList divide as room linhas que sobram para os count recordes da lista.
+// O cabeçalho só entra se ainda sobrarem duas linhas de lista.
+func shapeList(count, room int) listShape {
+	shape := listShape{hasHeader: room > min(count, 2)}
 	header := 0
-	if room > min(len(h.top), 2) {
+	if shape.hasHeader {
 		header = 1
 	}
-	gap := 0
-	if room >= len(h.top)+header+3 {
-		gap = 1
+	shape.hasGaps = room >= count+header+3
+	gaps := 0
+	if shape.hasGaps {
+		gaps = 3
 	}
-	visible := max(min(len(h.top), room-header-3*gap), 1)
-	first := max(h.cursor-visible+1, 0)
+	shape.visible = max(min(count, room-header-gaps), 1)
+	return shape
+}
+
+// lines monta o bloco da tela de recordes numa tela de rows linhas.
+func (h *history) lines(title string, width, rows int) []styledLine {
+	summary := h.summary(width)
+	details := h.top[h.cursor].details(width)
+	// título, totais, detalhes e atalhos são fixos; a lista fica com o resto
+	shape := shapeList(len(h.top), rows-1-len(summary)-len(details)-1)
 
 	var lines []styledLine
 	add := func(text string, style tcell.Style) { lines = append(lines, styledLine{text, style}) }
 	blank := func() {
-		if gap > 0 {
+		if shape.hasGaps {
 			add("", tcell.StyleDefault)
 		}
 	}
@@ -173,24 +197,30 @@ func (s *Session) drawRecords() {
 		add(text, ui.Dim)
 	}
 	blank()
-	if header > 0 {
+	if shape.hasHeader {
 		add("   #  ppm  prec  data", ui.Dim)
 	}
-	for i := first; i < first+visible; i++ {
-		e := h.top[i]
-		date, _, _ := strings.Cut(score.LocalTime(e.PlayedAt), " ")
-		marker, style := " ", tcell.StyleDefault
-		if i == h.cursor {
-			marker, style = "▸", ui.Selected
-		}
-		add(fmt.Sprintf("%s %2d  %3d  %3d%%  %s", marker, i+1, e.Score, e.meta.Accuracy, date), style)
+	first := max(h.cursor-shape.visible+1, 0)
+	for i := first; i < first+shape.visible; i++ {
+		lines = append(lines, h.listLine(i))
 	}
 	blank()
 	for _, text := range details {
 		add(text, tcell.StyleDefault)
 	}
-	s.block(lines, rows-1)
-	s.hints(rows-1, [][2]string{{"↑↓", "escolhe"}, {"Esc", "volta"}})
+	return lines
+}
+
+// listLine é a linha do recorde de índice i, marcado se for o do cursor.
+func (h *history) listLine(i int) styledLine {
+	shown := h.top[i]
+	date, _, _ := strings.Cut(score.LocalTime(shown.PlayedAt), " ")
+	marker, style := " ", tcell.StyleDefault
+	if i == h.cursor {
+		marker, style = "▸", ui.Selected
+	}
+	text := fmt.Sprintf("%s %2d  %3d  %3d%%  %s", marker, i+1, shown.Score, shown.meta.Accuracy, date)
+	return styledLine{text, style}
 }
 
 type styledLine struct {
@@ -202,11 +232,11 @@ type styledLine struct {
 func (s *Session) block(lines []styledLine, height int) {
 	cols, _ := s.canvas.Size()
 	width := 0
-	for _, l := range lines {
-		width = max(width, utf8.RuneCountInString(l.text))
+	for _, line := range lines {
+		width = max(width, utf8.RuneCountInString(line.text))
 	}
 	x, y := max(cols-width, 0)/2, max(height-len(lines), 0)/2
-	for i, l := range lines {
-		s.canvas.Text(x, y+i, l.text, l.style)
+	for i, line := range lines {
+		s.canvas.Text(x, y+i, line.text, line.style)
 	}
 }

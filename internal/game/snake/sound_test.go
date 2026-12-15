@@ -40,100 +40,100 @@ type soundRig struct {
 }
 
 func newSoundRig(enabled bool, spawn func(file string) (process, error)) *soundRig {
-	r := &soundRig{}
-	r.sound = &Sound{
-		enabled: enabled,
-		beep:    func() { r.bells++ },
-		warn:    func(text string) { r.warnings = append(r.warnings, text) },
+	testRig := &soundRig{}
+	testRig.sound = &Sound{
+		isEnabled: enabled,
+		beep:      func() { testRig.bells++ },
+		warn:      func(text string) { testRig.warnings = append(testRig.warnings, text) },
 	}
 	if spawn != nil {
-		r.sound.start = func(file string) (process, error) {
-			r.files = append(r.files, file)
+		testRig.sound.start = func(file string) (process, error) {
+			testRig.files = append(testRig.files, file)
 			return spawn(file)
 		}
 	}
-	return r
+	return testRig
 }
 
 func TestSoundDisabled(t *testing.T) {
-	r := newSoundRig(false, func(string) (process, error) { return newFakeProcess(nil), nil })
-	r.sound.Play(CueAte)
-	if len(r.files) != 0 || r.bells != 0 {
-		t.Errorf("som desativado tocou: %v, %d sinos", r.files, r.bells)
+	testRig := newSoundRig(false, func(string) (process, error) { return newFakeProcess(nil), nil })
+	testRig.sound.Play(CueAte)
+	if len(testRig.files) != 0 || testRig.bells != 0 {
+		t.Errorf("som desativado tocou: %v, %d sinos", testRig.files, testRig.bells)
 	}
 }
 
 func TestSoundBellWithoutAfplay(t *testing.T) {
-	r := newSoundRig(true, nil)
-	r.sound.Play(CueAte)
-	r.sound.Play(CueDied)
-	check(t, r.bells, 2, "sinos sem afplay")
+	testRig := newSoundRig(true, nil)
+	testRig.sound.Play(CueAte)
+	testRig.sound.Play(CueDied)
+	check(t, testRig.bells, 2, "sinos sem afplay")
 }
 
 func TestSoundFiles(t *testing.T) {
-	r := newSoundRig(true, func(string) (process, error) {
+	testRig := newSoundRig(true, func(string) (process, error) {
 		p := newFakeProcess(nil)
 		close(p.release)
 		return p, nil
 	})
 	for _, cue := range []Cue{CueAte, CueWon, CueDied} {
-		r.sound.Play(cue)
+		testRig.sound.Play(cue)
 	}
-	r.sound.Finish(time.Second)
+	testRig.sound.Finish(time.Second)
 	want := []string{popSound, popSound, bassoSound}
 	for i := range want {
-		check(t, r.files[i], want[i], "arquivo de som")
+		check(t, testRig.files[i], want[i], "arquivo de som")
 	}
-	check(t, r.bells, 0, "sinos com afplay")
-	check(t, len(r.warnings), 0, "avisos")
+	check(t, testRig.bells, 0, "sinos com afplay")
+	check(t, len(testRig.warnings), 0, "avisos")
 }
 
 func TestSoundSpawnFailureFallsBackToBell(t *testing.T) {
-	r := newSoundRig(true, func(string) (process, error) { return nil, errors.New("sem afplay") })
-	r.sound.Play(CueAte)
-	check(t, r.bells, 1, "sino quando o afplay não abre")
-	check(t, len(r.warnings), 0, "avisos")
+	testRig := newSoundRig(true, func(string) (process, error) { return nil, errors.New("sem afplay") })
+	testRig.sound.Play(CueAte)
+	check(t, testRig.bells, 1, "sino quando o afplay não abre")
+	check(t, len(testRig.warnings), 0, "avisos")
 }
 
 func TestSoundWarnsOnce(t *testing.T) {
-	r := newSoundRig(true, func(string) (process, error) {
+	testRig := newSoundRig(true, func(string) (process, error) {
 		p := newFakeProcess(errors.New("exit status 1"))
 		close(p.release)
 		return p, nil
 	})
-	r.sound.Play(CueAte)
-	r.sound.Play(CueAte)
-	r.sound.Finish(time.Second)
-	check(t, len(r.warnings), 1, "avisos de falha")
-	check(t, r.warnings[0], soundFailed, "texto do aviso")
-	check(t, len(r.sound.jobs), 0, "sons pendentes")
+	testRig.sound.Play(CueAte)
+	testRig.sound.Play(CueAte)
+	testRig.sound.Finish(time.Second)
+	check(t, len(testRig.warnings), 1, "avisos de falha")
+	check(t, testRig.warnings[0], soundFailed, "texto do aviso")
+	check(t, len(testRig.sound.jobs), 0, "sons pendentes")
 }
 
 func TestSoundFinishTerminatesStuckProcess(t *testing.T) {
 	stuck := newFakeProcess(nil)
-	r := newSoundRig(true, func(string) (process, error) { return stuck, nil })
-	r.sound.Play(CueAte)
+	testRig := newSoundRig(true, func(string) (process, error) { return stuck, nil })
+	testRig.sound.Play(CueAte)
 	start := time.Now()
-	r.sound.Finish(50 * time.Millisecond)
+	testRig.sound.Finish(50 * time.Millisecond)
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Errorf("Finish demorou %v", elapsed)
 	}
 	if !stuck.killed {
 		t.Error("o som travado não foi encerrado")
 	}
-	check(t, len(r.warnings), 0, "avisos ao encerrar um som travado")
-	check(t, len(r.sound.jobs), 0, "sons pendentes")
+	check(t, len(testRig.warnings), 0, "avisos ao encerrar um som travado")
+	check(t, len(testRig.sound.jobs), 0, "sons pendentes")
 }
 
 func TestSoundReapsFinishedProcessOnNextPlay(t *testing.T) {
 	first := newFakeProcess(errors.New("exit status 1"))
 	close(first.release)
-	r := newSoundRig(true, func(string) (process, error) { return first, nil })
-	r.sound.Play(CueAte)
+	testRig := newSoundRig(true, func(string) (process, error) { return first, nil })
+	testRig.sound.Play(CueAte)
 	deadline := time.Now().Add(time.Second)
-	for len(r.warnings) == 0 && time.Now().Before(deadline) {
-		r.sound.reap()
+	for len(testRig.warnings) == 0 && time.Now().Before(deadline) {
+		testRig.sound.reap()
 		time.Sleep(time.Millisecond)
 	}
-	check(t, len(r.warnings), 1, "aviso da falha recolhida")
+	check(t, len(testRig.warnings), 1, "aviso da falha recolhida")
 }

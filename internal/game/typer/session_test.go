@@ -33,9 +33,9 @@ type fixture struct {
 
 func newFixture(t *testing.T, cols, rows int, configure ...func(config.Values)) *fixture {
 	t.Helper()
-	f := &fixture{t: t, now: time.Unix(1_700_000_000, 0)}
+	fixture := &fixture{t: t, now: time.Unix(1_700_000_000, 0)}
 	term, screen := screentest.New(t, cols, rows)
-	f.term, f.tty = term, screen
+	fixture.term, fixture.tty = term, screen
 	cfg, warnings := config.Load("", gameName, Schema())
 	check(t, len(warnings), 0, "avisos da config padrão")
 	for _, fn := range configure {
@@ -46,16 +46,16 @@ func newFixture(t *testing.T, cols, rows int, configure ...func(config.Values)) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	f.store = store
-	f.session = newSession(canvas.New(screen), game.Env{
+	fixture.store = store
+	fixture.session = newSession(canvas.New(screen), game.Env{
 		Config: cfg, Store: store,
-		Warn: func(text string) { f.warnings = append(f.warnings, text) },
+		Warn: func(text string) { fixture.warnings = append(fixture.warnings, text) },
 		SaveConfig: func(changes config.Values) error {
-			f.saved = append(f.saved, changes)
-			return f.saveErr
+			fixture.saved = append(fixture.saved, changes)
+			return fixture.saveErr
 		},
-	}, deps{now: func() time.Time { return f.now }, rand: first})
-	return f
+	}, deps{now: func() time.Time { return fixture.now }, rand: first})
+	return fixture
 }
 
 // resize muda o tamanho da tela e avisa a sessão.
@@ -84,8 +84,8 @@ func (f *fixture) send(kinds ...input.Kind) (quit bool) {
 }
 
 func (f *fixture) write(s string) {
-	for _, r := range s {
-		f.session.HandleEvent(input.Event{Kind: input.Char, Rune: r})
+	for _, letter := range s {
+		f.session.HandleEvent(input.Event{Kind: input.Char, Rune: letter})
 	}
 }
 
@@ -98,12 +98,12 @@ func (f *fixture) answer(n int) {
 
 func (f *fixture) screen() string {
 	f.session.Draw()
-	c := f.session.canvas
-	cols, rows := c.Size()
+	target := f.session.canvas
+	cols, rows := target.Size()
 	var out strings.Builder
 	for y := range rows {
 		for x := range cols {
-			glyph, _, _ := c.At(x, y)
+			glyph, _, _ := target.At(x, y)
 			out.WriteString(glyph)
 		}
 		out.WriteString("\n")
@@ -119,72 +119,72 @@ func (f *fixture) contains(text string) {
 }
 
 func TestOptions(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.contains("idioma português   modo tempo   duração 30s")
-	f.send(input.Up)
-	f.contains("duração 60s")
-	f.send(input.Left, input.Down)
-	f.contains("modo palavras   total 25")
-	f.send(input.Left, input.Up)
-	f.contains("idioma inglês")
-	f.send(input.Right, input.Right, input.Down)
-	f.contains("total 10")
+	fixture := newFixture(t, 80, 24)
+	fixture.contains("idioma português   modo tempo   duração 30s")
+	fixture.send(input.Up)
+	fixture.contains("duração 60s")
+	fixture.send(input.Left, input.Down)
+	fixture.contains("modo palavras   total 25")
+	fixture.send(input.Left, input.Up)
+	fixture.contains("idioma inglês")
+	fixture.send(input.Right, input.Right, input.Down)
+	fixture.contains("total 10")
 
-	f.write("x")
-	f.send(input.Up, input.Left)
-	check(t, f.session.choice.words, 10, "digitando, as setas não mudam nada")
-	check(t, f.session.option, 2, "opção")
+	fixture.write("x")
+	fixture.send(input.Up, input.Left)
+	check(t, fixture.session.choice.words, 10, "digitando, as setas não mudam nada")
+	check(t, fixture.session.option, 2, "opção")
 }
 
 func TestCustomValueSteps(t *testing.T) {
 	custom := func(cfg config.Values) { cfg["time"] = 45 }
-	f := newFixture(t, 80, 24, custom)
-	f.contains("duração 45s")
-	f.send(input.Up)
-	check(t, f.session.choice.seconds, 60, "preset seguinte")
-	f = newFixture(t, 80, 24, custom)
-	f.send(input.Down)
-	check(t, f.session.choice.seconds, 30, "preset anterior")
+	fixture := newFixture(t, 80, 24, custom)
+	fixture.contains("duração 45s")
+	fixture.send(input.Up)
+	check(t, fixture.session.choice.seconds, 60, "preset seguinte")
+	fixture = newFixture(t, 80, 24, custom)
+	fixture.send(input.Down)
+	check(t, fixture.session.choice.seconds, 30, "preset anterior")
 }
 
 func TestTimeTest(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.write(" ")
-	check(t, f.session.state, idle, "espaço não começa")
-	check(t, f.session.Timeout(), time.Hour, "parado")
-	f.answer(1)
-	check(t, f.session.state, typing, "a primeira letra começa")
-	f.answer(5)
-	f.contains("30s · ")
-	f.now = f.now.Add(30 * time.Second)
-	check(t, f.session.Timeout(), 0, "no prazo")
-	words := f.session.test.current
-	f.write("x") // chegou depois do tempo
-	check(t, f.session.state, done, "acabou")
-	check(t, len(f.session.test.words[words].typed), 0, "a tecla fora do prazo não conta")
-	f.contains("Resultado")
-	f.contains("Novo recorde!")
-	f.contains("pt tempo 30s")
+	fixture := newFixture(t, 80, 24)
+	fixture.write(" ")
+	check(t, fixture.session.state, idle, "espaço não começa")
+	check(t, fixture.session.Timeout(), time.Hour, "parado")
+	fixture.answer(1)
+	check(t, fixture.session.state, typing, "a primeira letra começa")
+	fixture.answer(5)
+	fixture.contains("30s · ")
+	fixture.now = fixture.now.Add(30 * time.Second)
+	check(t, fixture.session.Timeout(), 0, "no prazo")
+	words := fixture.session.test.current
+	fixture.write("x") // chegou depois do tempo
+	check(t, fixture.session.state, done, "acabou")
+	check(t, len(fixture.session.test.words[words].typed), 0, "a tecla fora do prazo não conta")
+	fixture.contains("Resultado")
+	fixture.contains("Novo recorde!")
+	fixture.contains("pt tempo 30s")
 
-	best, ok := f.store.BestOf(gameName, "pt tempo 30s")
+	best, ok := fixture.store.BestByMode(gameName, "pt tempo 30s")
 	check(t, ok, true, "gravado")
-	check(t, best, f.session.result.WPM, "pontos")
+	check(t, best, fixture.session.result.WPM, "pontos")
 
-	check(t, f.send(input.Enter), false, "de novo")
-	check(t, f.session.state, idle, "parado")
-	f.contains(fmt.Sprintf("recorde %d ppm", best))
+	check(t, fixture.send(input.Enter), false, "de novo")
+	check(t, fixture.session.state, idle, "parado")
+	fixture.contains(fmt.Sprintf("recorde %d ppm", best))
 }
 
 func TestWordsTest(t *testing.T) {
-	f := newFixture(t, 80, 24, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 10 })
-	f.answer(1)
-	f.now = f.now.Add(12 * time.Second)
-	f.contains("1/10 · ")
-	f.answer(9)
-	check(t, f.session.state, done, "acabou nas 10 palavras")
-	check(t, f.session.result.Mode, "pt palavras 10 em 12s", "modo")
-	check(t, f.session.result.Accuracy, 100, "precisão")
-	top, err := f.store.Top(gameName, 1)
+	fixture := newFixture(t, 80, 24, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 10 })
+	fixture.answer(1)
+	fixture.now = fixture.now.Add(12 * time.Second)
+	fixture.contains("1/10 · ")
+	fixture.answer(9)
+	check(t, fixture.session.state, done, "acabou nas 10 palavras")
+	check(t, fixture.session.result.Mode, "pt palavras 10 em 12s", "modo")
+	check(t, fixture.session.result.Accuracy, 100, "precisão")
+	top, err := fixture.store.Top(gameName, 1)
 	if err != nil || len(top) != 1 {
 		t.Fatalf("recorde não gravado: %v %v", top, err)
 	}
@@ -199,83 +199,83 @@ func TestWordsTest(t *testing.T) {
 }
 
 func TestCancel(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.answer(3)
-	check(t, f.send(input.Esc), false, "Esc cancela, não sai")
-	check(t, f.session.state, idle, "parado")
-	f.answer(3)
-	f.send(input.Tab)
-	check(t, f.session.test.current, 0, "Tab recomeça")
-	if _, ok := f.store.Best(gameName); ok {
+	fixture := newFixture(t, 80, 24)
+	fixture.answer(3)
+	check(t, fixture.send(input.Esc), false, "Esc cancela, não sai")
+	check(t, fixture.session.state, idle, "parado")
+	fixture.answer(3)
+	fixture.send(input.Tab)
+	check(t, fixture.session.test.current, 0, "Tab recomeça")
+	if _, ok := fixture.store.Best(gameName); ok {
 		t.Error("teste cancelado não grava")
 	}
-	check(t, f.send(input.Esc), true, "Esc parado sai")
-	check(t, f.send(input.Interrupt), true, "Ctrl+C sai")
+	check(t, fixture.send(input.Esc), true, "Esc parado sai")
+	check(t, fixture.send(input.Interrupt), true, "Ctrl+C sai")
 }
 
 func TestFocusOut(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.write("a")
-	f.send(input.FocusOut)
-	check(t, f.session.state, idle, "perder o foco cancela")
-	f.contains(lostFocus)
+	fixture := newFixture(t, 80, 24)
+	fixture.write("a")
+	fixture.send(input.FocusOut)
+	check(t, fixture.session.state, idle, "perder o foco cancela")
+	fixture.contains(lostFocus)
 
-	f = newFixture(t, 80, 24, func(cfg config.Values) { cfg["pause_on_focus_out"] = false })
-	f.write("a")
-	f.send(input.FocusOut)
-	check(t, f.session.state, typing, "ignorado com false")
+	fixture = newFixture(t, 80, 24, func(cfg config.Values) { cfg["pause_on_focus_out"] = false })
+	fixture.write("a")
+	fixture.send(input.FocusOut)
+	check(t, fixture.session.state, typing, "ignorado com false")
 }
 
 func TestPasteIsDiscarded(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.send(input.PasteStart)
-	f.write("texto colado")
-	check(t, f.send(input.Esc), false, "nada colado vale")
-	check(t, f.session.state, idle, "colar não começa o teste")
-	f.send(input.PasteEnd)
-	f.write("a")
-	check(t, f.session.state, typing, "depois de colar volta ao normal")
+	fixture := newFixture(t, 80, 24)
+	fixture.send(input.PasteStart)
+	fixture.write("texto colado")
+	check(t, fixture.send(input.Esc), false, "nada colado vale")
+	check(t, fixture.session.state, idle, "colar não começa o teste")
+	fixture.send(input.PasteEnd)
+	fixture.write("a")
+	check(t, fixture.session.state, typing, "depois de colar volta ao normal")
 }
 
 func TestSavesOnlyWhatChanged(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.session.Close()
-	check(t, len(f.saved), 0, "nada mudou")
-	f.send(input.Up, input.Left, input.Up)
-	f.saveErr = errors.New("disco cheio")
-	f.session.Close()
-	check(t, fmt.Sprint(f.saved), "[map[mode:words time:60]]", "só o que mudou")
-	check(t, len(f.warnings), 1, "a falha vira aviso")
+	fixture := newFixture(t, 80, 24)
+	fixture.session.Close()
+	check(t, len(fixture.saved), 0, "nada mudou")
+	fixture.send(input.Up, input.Left, input.Up)
+	fixture.saveErr = errors.New("disco cheio")
+	fixture.session.Close()
+	check(t, fmt.Sprint(fixture.saved), "[map[mode:words time:60]]", "só o que mudou")
+	check(t, len(fixture.warnings), 1, "a falha vira aviso")
 }
 
 func TestScreenSizes(t *testing.T) {
 	for _, size := range [][2]int{{30, 10}, {40, 12}, {80, 24}, {200, 50}} {
-		f := newFixture(t, size[0], size[1], func(cfg config.Values) { cfg["mode"] = modeWords })
-		f.contains("português")
-		f.contains("25")
-		f.contains("Esc sai")
-		f.answer(12)
-		f.contains("12/25")
-		f.contains("Esc cancela")
-		f.now = f.now.Add(time.Minute)
-		f.answer(13)
-		f.contains("Resultado")
-		f.contains("ppm")
-		f.contains("100%")
-		f.contains("Voltar")
+		fixture := newFixture(t, size[0], size[1], func(cfg config.Values) { cfg["mode"] = modeWords })
+		fixture.contains("português")
+		fixture.contains("25")
+		fixture.contains("Esc sai")
+		fixture.answer(12)
+		fixture.contains("12/25")
+		fixture.contains("Esc cancela")
+		fixture.now = fixture.now.Add(time.Minute)
+		fixture.answer(13)
+		fixture.contains("Resultado")
+		fixture.contains("ppm")
+		fixture.contains("100%")
+		fixture.contains("Voltar")
 	}
 }
 
 func TestSmallScreen(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.write("a")
-	f.resize(29, 9)
-	check(t, f.session.state, idle, "teste cancelado")
-	check(t, f.session.notice, smallScreen, "com aviso")
-	f.contains("Terminal pequeno")
-	check(t, f.send(input.Left), false, "ignorado")
-	f.write("q")
-	check(t, f.session.HandleEvent(input.Event{Kind: input.Char, Rune: 'q'}), true, "q sai")
+	fixture := newFixture(t, 80, 24)
+	fixture.write("a")
+	fixture.resize(29, 9)
+	check(t, fixture.session.state, idle, "teste cancelado")
+	check(t, fixture.session.notice, smallScreen, "com aviso")
+	fixture.contains("Terminal pequeno")
+	check(t, fixture.send(input.Left), false, "ignorado")
+	fixture.write("q")
+	check(t, fixture.session.HandleEvent(input.Event{Kind: input.Char, Rune: 'q'}), true, "q sai")
 }
 
 // record grava um teste no modo padrão.
@@ -288,131 +288,131 @@ func (f *fixture) record(wpm int) {
 }
 
 func TestRecordsOpensAndComesBack(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.send(input.Records)
-	check(t, f.session.state, records, "abre parado")
-	f.contains("Nenhum teste neste modo ainda.")
-	f.write("a")
-	check(t, f.session.state, records, "letra não começa o teste ali")
-	check(t, f.send(input.Esc), false, "Esc volta, não sai")
-	check(t, f.session.state, idle, "de volta ao teste")
+	fixture := newFixture(t, 80, 24)
+	fixture.send(input.Records)
+	check(t, fixture.session.state, records, "abre parado")
+	fixture.contains("Nenhum teste neste modo ainda.")
+	fixture.write("a")
+	check(t, fixture.session.state, records, "letra não começa o teste ali")
+	check(t, fixture.send(input.Esc), false, "Esc volta, não sai")
+	check(t, fixture.session.state, idle, "de volta ao teste")
 
-	f.write("a")
-	f.send(input.Records)
-	check(t, f.session.state, typing, "ignorado digitando")
+	fixture.write("a")
+	fixture.send(input.Records)
+	check(t, fixture.session.state, typing, "ignorado digitando")
 
-	f.now = f.now.Add(time.Minute)
-	f.session.Update()
-	result := f.session.result
-	f.send(input.Records, input.Esc)
-	check(t, f.session.state, done, "volta ao resultado")
-	check(t, f.session.result, result, "intacto")
-	f.send(input.Records)
-	check(t, f.send(input.Interrupt), true, "Ctrl+C sai")
+	fixture.now = fixture.now.Add(time.Minute)
+	fixture.session.Update()
+	result := fixture.session.result
+	fixture.send(input.Records, input.Esc)
+	check(t, fixture.session.state, done, "volta ao resultado")
+	check(t, fixture.session.result, result, "intacto")
+	fixture.send(input.Records)
+	check(t, fixture.send(input.Interrupt), true, "Ctrl+C sai")
 }
 
 func TestRecordsShowWhatWasPlayed(t *testing.T) {
-	f := newFixture(t, 80, 24, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 10 })
-	f.answer(1)
-	f.now = f.now.Add(12 * time.Second)
-	f.answer(9)
-	wpm := f.session.result.WPM
-	f.send(input.Records)
-	f.contains("Recordes · pt palavras 10")
-	f.contains(fmt.Sprintf("1 teste · melhor %d · média %d ppm · precisão 100%%", wpm, wpm))
-	f.contains("▸  1")
-	f.contains(fmt.Sprintf("bruto %d · palavras 10/10 · duração 12s", f.session.result.Raw))
-	f.contains(fmt.Sprintf("certas %d · erradas 0 · a mais 0 · faltou 0", f.session.result.Correct))
-	f.contains("Esc volta")
+	fixture := newFixture(t, 80, 24, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 10 })
+	fixture.answer(1)
+	fixture.now = fixture.now.Add(12 * time.Second)
+	fixture.answer(9)
+	wpm := fixture.session.result.WPM
+	fixture.send(input.Records)
+	fixture.contains("Recordes · pt palavras 10")
+	fixture.contains(fmt.Sprintf("1 teste · melhor %d · média %d ppm · precisão 100%%", wpm, wpm))
+	fixture.contains("▸  1")
+	fixture.contains(fmt.Sprintf("bruto %d · palavras 10/10 · duração 12s", fixture.session.result.Raw))
+	fixture.contains(fmt.Sprintf("certas %d · erradas 0 · a mais 0 · faltou 0", fixture.session.result.Correct))
+	fixture.contains("Esc volta")
 }
 
 func TestRecordsList(t *testing.T) {
-	f := newFixture(t, 30, 10)
+	fixture := newFixture(t, 30, 10)
 	for wpm := 10; wpm <= 120; wpm += 10 {
-		f.record(wpm)
+		fixture.record(wpm)
 	}
-	f.send(input.Records, input.Up)
-	check(t, f.session.history.cursor, 0, "para no topo")
-	check(t, len(f.session.history.top), topShown, "só o top 10")
-	f.contains("12 testes · melhor 120")
-	f.contains("média 65 ppm · precisão 90%")
-	f.contains("palavras —")
+	fixture.send(input.Records, input.Up)
+	check(t, fixture.session.history.cursor, 0, "para no topo")
+	check(t, len(fixture.session.history.top), topShown, "só o top 10")
+	fixture.contains("12 testes · melhor 120")
+	fixture.contains("média 65 ppm · precisão 90%")
+	fixture.contains("palavras —")
 	for range 20 {
-		f.send(input.Down)
+		fixture.send(input.Down)
 	}
-	check(t, f.session.history.cursor, topShown-1, "para no fim")
-	f.contains("▸ 10   30")
-	f.contains("   9   40") // em 30x10 cabem dois
-	f.contains("Esc volta")
+	check(t, fixture.session.history.cursor, topShown-1, "para no fim")
+	fixture.contains("▸ 10   30")
+	fixture.contains("   9   40") // em 30x10 cabem dois
+	fixture.contains("Esc volta")
 }
 
 func TestRecordsScreenSizes(t *testing.T) {
 	for _, size := range [][2]int{{30, 10}, {80, 24}, {200, 50}} {
-		f := newFixture(t, size[0], size[1])
-		f.contains("Ctrl+R recordes")
-		f.record(60)
-		f.record(50)
-		f.send(input.Records, input.Down)
-		f.contains("Recordes · pt tempo 30s")
-		f.contains("▸  2   50")
-		f.contains("faltou 0")
-		f.contains("Esc volta")
+		fixture := newFixture(t, size[0], size[1])
+		fixture.contains("Ctrl+R recordes")
+		fixture.record(60)
+		fixture.record(50)
+		fixture.send(input.Records, input.Down)
+		fixture.contains("Recordes · pt tempo 30s")
+		fixture.contains("▸  2   50")
+		fixture.contains("faltou 0")
+		fixture.contains("Esc volta")
 	}
 }
 
 func TestRecordsWithoutStore(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.session.store = nil
-	f.send(input.Records)
-	f.contains("Recordes indisponíveis")
+	fixture := newFixture(t, 80, 24)
+	fixture.session.store = nil
+	fixture.send(input.Records)
+	fixture.contains("Recordes indisponíveis")
 }
 
 func TestResultKeepsKeysOnSmallestScreen(t *testing.T) {
-	f := newFixture(t, 30, 10, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 10 })
-	f.answer(1)
-	f.now = f.now.Add(12 * time.Second)
-	f.answer(9)
+	fixture := newFixture(t, 30, 10, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 10 })
+	fixture.answer(1)
+	fixture.now = fixture.now.Add(12 * time.Second)
+	fixture.answer(9)
 	for _, want := range []string{"ppm · 100%", "Tab/Enter", "De novo", "Ctrl+R", "Recordes", "Voltar"} {
-		f.contains(want)
+		fixture.contains(want)
 	}
 }
 
 func TestEscOnResultGoesBack(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.write("a")
-	f.now = f.now.Add(time.Minute)
-	f.session.Update()
-	check(t, f.send(input.Esc), false, "no resultado volta")
-	check(t, f.session.state, idle, "ao teste")
-	check(t, f.send(input.Esc), true, "e só ali sai")
+	fixture := newFixture(t, 80, 24)
+	fixture.write("a")
+	fixture.now = fixture.now.Add(time.Minute)
+	fixture.session.Update()
+	check(t, fixture.send(input.Esc), false, "no resultado volta")
+	check(t, fixture.session.state, idle, "ao teste")
+	check(t, fixture.send(input.Esc), true, "e só ali sai")
 }
 
 func TestIdleSaysWhatToDo(t *testing.T) {
 	for _, size := range [][2]int{{30, 10}, {80, 24}} {
-		f := newFixture(t, size[0], size[1])
-		f.contains("digite para começar")
-		f.contains("←→")
-		f.contains("↑↓")
-		f.write("a")
-		if strings.Contains(f.screen(), "digite para começar") {
+		fixture := newFixture(t, size[0], size[1])
+		fixture.contains("digite para começar")
+		fixture.contains("←→")
+		fixture.contains("↑↓")
+		fixture.write("a")
+		if strings.Contains(fixture.screen(), "digite para começar") {
 			t.Errorf("%v: digitando não precisa do convite", size)
 		}
 	}
 }
 
 func TestNarrowOptionsStayApart(t *testing.T) {
-	f := newFixture(t, needCols, needRows, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 500 })
-	f.contains("português   palavras   500")
+	fixture := newFixture(t, needCols, needRows, func(cfg config.Values) { cfg["mode"], cfg["words"] = modeWords, 500 })
+	fixture.contains("português   palavras   500")
 }
 
 func TestRecordsSelectsLastTest(t *testing.T) {
-	f := newFixture(t, 80, 24)
-	f.record(900)
-	f.record(800)
-	f.answer(5)
-	f.now = f.now.Add(time.Minute)
-	f.session.Update()
-	f.send(input.Records)
-	check(t, f.session.history.cursor, 2, "o teste que acabou de ser feito")
-	f.contains("#  ppm  prec  data")
+	fixture := newFixture(t, 80, 24)
+	fixture.record(900)
+	fixture.record(800)
+	fixture.answer(5)
+	fixture.now = fixture.now.Add(time.Minute)
+	fixture.session.Update()
+	fixture.send(input.Records)
+	check(t, fixture.session.history.cursor, 2, "o teste que acabou de ser feito")
+	fixture.contains("#  ppm  prec  data")
 }

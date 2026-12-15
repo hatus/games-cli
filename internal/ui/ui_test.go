@@ -19,13 +19,13 @@ func newCanvas(t *testing.T, cols, rows int) canvas.Canvas {
 }
 
 // text é o quadro desenhado, uma linha da tela por linha.
-func text(c canvas.Canvas) string {
-	cols, rows := c.Size()
+func text(target canvas.Canvas) string {
+	cols, rows := target.Size()
 	lines := make([]string, rows)
 	for y := range lines {
 		var b strings.Builder
 		for x := range cols {
-			glyph, _, _ := c.At(x, y)
+			glyph, _, _ := target.At(x, y)
 			b.WriteString(glyph)
 		}
 		lines[y] = b.String()
@@ -33,49 +33,49 @@ func text(c canvas.Canvas) string {
 	return strings.Join(lines, "\n")
 }
 
-func match(t *testing.T, c canvas.Canvas, pattern, what string) {
+func match(t *testing.T, target canvas.Canvas, pattern, what string) {
 	t.Helper()
-	if got := text(c); !regexp.MustCompile(pattern).MatchString(got) {
+	if got := text(target); !regexp.MustCompile(pattern).MatchString(got) {
 		t.Errorf("%s: %q não está em\n%s", what, pattern, got)
 	}
 }
 
-func noEllipsis(t *testing.T, c canvas.Canvas, what string) {
+func noEllipsis(t *testing.T, target canvas.Canvas, what string) {
 	t.Helper()
-	if got := text(c); strings.Contains(got, "…") {
+	if got := text(target); strings.Contains(got, "…") {
 		t.Errorf("%s: texto cortado\n%s", what, got)
 	}
 }
 
 func TestSmall(t *testing.T) {
-	c := newCanvas(t, 40, 12)
-	Small(c, 60, 20)
-	match(t, c, `Terminal pequeno`, "aviso")
-	match(t, c, `Precisa 60x20`, "tamanho necessário")
-	match(t, c, `Atual 40x12`, "tamanho atual")
-	match(t, c, `q sair`, "saída")
+	target := newCanvas(t, 40, 12)
+	TooSmall(target, 60, 20)
+	match(t, target, `Terminal pequeno`, "aviso")
+	match(t, target, `Precisa 60x20`, "tamanho necessário")
+	match(t, target, `Atual 40x12`, "tamanho atual")
+	match(t, target, `q sair`, "saída")
 }
 
 func TestCountdownBox(t *testing.T) {
-	c := newCanvas(t, 40, 10)
-	CountdownBox(c, Area{}, 3, true)
-	match(t, c, `Começa em 3`, "início")
-	c.Clear()
-	CountdownBox(c, Area{}, 2, false)
-	match(t, c, `Retoma em 2`, "retomada")
+	target := newCanvas(t, 40, 10)
+	CountdownBox(target, Area{}, 3, true)
+	match(t, target, `Começa em 3`, "início")
+	target.Clear()
+	CountdownBox(target, Area{}, 2, false)
+	match(t, target, `Retoma em 2`, "retomada")
 }
 
 func TestBoxInShiftedArea(t *testing.T) {
-	c := newCanvas(t, 80, 24)
-	CountdownBox(c, Area{X: 15, Width: 20}, 2, true)
+	target := newCanvas(t, 80, 24)
+	CountdownBox(target, Area{X: 15, Width: 20}, 2, true)
 	var left, right int
-	for line := range strings.SplitSeq(text(c), "\n") {
+	for line := range strings.SplitSeq(text(target), "\n") {
 		if !strings.Contains(line, "Começa em 2") {
 			continue
 		}
 		runes := []rune(line)
-		for x, r := range runes {
-			if r == '│' {
+		for x, letter := range runes {
+			if letter == '│' {
 				if left == 0 {
 					left = x
 				}
@@ -86,10 +86,10 @@ func TestBoxInShiftedArea(t *testing.T) {
 	if off := left + right - (2*15 + 20 - 1); off < -1 || off > 1 {
 		t.Errorf("contagem descentralizada: bordas em %d e %d", left, right)
 	}
-	c.Clear()
-	PauseBox(c, Area{X: 15, Width: 20}, false)
-	match(t, c, `p/<space> +Voltar`, "retomada na pausa estreita")
-	match(t, c, `q +Sair`, "saída na pausa estreita")
+	target.Clear()
+	PauseBox(target, Area{X: 15, Width: 20}, false)
+	match(t, target, `p/<space> +Voltar`, "retomada na pausa estreita")
+	match(t, target, `q +Sair`, "saída na pausa estreita")
 }
 
 // o menor terminal: 12 linhas, com um tabuleiro de 20 colunas
@@ -99,44 +99,44 @@ func smallest(t *testing.T) (canvas.Canvas, Area) {
 }
 
 func TestHelpBox(t *testing.T) {
-	c, area := smallest(t)
-	HelpBox(c, area)
-	match(t, c, `wasd +mover[\s\S]*<space> +pausa`, "duas colunas")
-	match(t, c, `\?/Esc +fecha`, "como fechar")
-	match(t, c, "\n {22}$", "rodapé livre")
-	noEllipsis(t, c, "ajuda")
+	target, area := smallest(t)
+	HelpBox(target, area)
+	match(t, target, `wasd +mover[\s\S]*<space> +pausa`, "duas colunas")
+	match(t, target, `\?/Esc +fecha`, "como fechar")
+	match(t, target, "\n {22}$", "rodapé livre")
+	noEllipsis(t, target, "ajuda")
 }
 
 func TestPauseAndQuitBoxes(t *testing.T) {
-	c, area := smallest(t)
-	PauseBox(c, area, true)
-	match(t, c, `Sem foco[\s\S]*Volte ao[\s\S]*p/<space> +Voltar[\s\S]*c +Config[\s\S]*\? +Atalhos[\s\S]*q +Sair`, "pausa por foco")
-	noEllipsis(t, c, "pausa por foco")
+	target, area := smallest(t)
+	PauseBox(target, area, true)
+	match(t, target, `Sem foco[\s\S]*Volte ao[\s\S]*p/<space> +Voltar[\s\S]*c +Config[\s\S]*\? +Atalhos[\s\S]*q +Sair`, "pausa por foco")
+	noEllipsis(t, target, "pausa por foco")
 
-	c.Clear()
-	QuitBox(c, area, 12, true)
-	match(t, c, `Sair\?[\s\S]*12 pontos serão[\s\S]*salvos\.[\s\S]*Enter +Sair[\s\S]*Esc +Voltar[\s\S]*p/<space> +Voltar`, "confirmação")
-	noEllipsis(t, c, "confirmação")
+	target.Clear()
+	QuitBox(target, area, 12, true)
+	match(t, target, `Sair\?[\s\S]*12 pontos serão[\s\S]*salvos\.[\s\S]*Enter +Sair[\s\S]*Esc +Voltar[\s\S]*p/<space> +Voltar`, "confirmação")
+	noEllipsis(t, target, "confirmação")
 
-	c.Clear()
-	QuitBox(c, area, 0, true)
-	if strings.Contains(text(c), "pontos") {
+	target.Clear()
+	QuitBox(target, area, 0, true)
+	if strings.Contains(text(target), "pontos") {
 		t.Error("sem pontos, a confirmação não deve mostrá-los")
 	}
 }
 
 func TestGameOver(t *testing.T) {
-	c := newCanvas(t, 60, 30)
-	c.Text(0, 0, "Top 10", tcell.StyleDefault)
-	GameOver(c, Area{X: 4, Width: 20}, Result{Score: 7, NewBest: true})
-	match(t, c, `^Top 10`, "preserva o que estava atrás")
-	match(t, c, `G A M E[\s\S]*O V E R[\s\S]*Pontos 7[\s\S]*Novo recorde[\s\S]*r +Recomeçar[\s\S]*q +Sair`, "resultado")
+	target := newCanvas(t, 60, 30)
+	target.Text(0, 0, "Top 10", tcell.StyleDefault)
+	GameOver(target, Area{X: 4, Width: 20}, Result{Score: 7, NewBest: true})
+	match(t, target, `^Top 10`, "preserva o que estava atrás")
+	match(t, target, `G A M E[\s\S]*O V E R[\s\S]*Pontos 7[\s\S]*Novo recorde[\s\S]*r +Recomeçar[\s\S]*q +Sair`, "resultado")
 
 	red := false
-	cols, rows := c.Size()
+	cols, rows := target.Size()
 	for y := range rows {
 		for x := range cols {
-			if _, style, _ := c.At(x, y); style == lost {
+			if _, style, _ := target.At(x, y); style == lost {
 				red = true
 			}
 		}
@@ -147,14 +147,14 @@ func TestGameOver(t *testing.T) {
 }
 
 func TestGameOverInSmallestTerminal(t *testing.T) {
-	c, area := smallest(t)
-	GameOver(c, area, Result{Score: 42})
-	match(t, c, `G A M E[\s\S]*O V E R[\s\S]*Pontos 42[\s\S]*r +Recomeçar[\s\S]*q +Sair`, "resultado")
-	noEllipsis(t, c, "resultado")
+	target, area := smallest(t)
+	GameOver(target, area, Result{Score: 42})
+	match(t, target, `G A M E[\s\S]*O V E R[\s\S]*Pontos 42[\s\S]*r +Recomeçar[\s\S]*q +Sair`, "resultado")
+	noEllipsis(t, target, "resultado")
 
-	c.Clear()
-	GameOver(c, area, Result{Won: true})
-	match(t, c, `Vitória`, "vitória")
+	target.Clear()
+	GameOver(target, area, Result{Won: true})
+	match(t, target, `Vitória`, "vitória")
 }
 
 func TestGameOverShrinks(t *testing.T) {
@@ -168,40 +168,40 @@ func TestGameOverShrinks(t *testing.T) {
 		{4, `Game over[\s\S]*r +Recomeçar[\s\S]*q +Sair`, "Pontos"},
 		{3, `r q`, "Recomeçar"},
 	} {
-		c := newCanvas(t, 22, tc.rows)
-		GameOver(c, Area{}, Result{Score: 5, NewBest: true})
-		match(t, c, tc.present, "tela baixa")
-		if strings.Contains(text(c), tc.absent) {
-			t.Errorf("%d linhas: sobrou %q\n%s", tc.rows, tc.absent, text(c))
+		target := newCanvas(t, 22, tc.rows)
+		GameOver(target, Area{}, Result{Score: 5, NewBest: true})
+		match(t, target, tc.present, "tela baixa")
+		if strings.Contains(text(target), tc.absent) {
+			t.Errorf("%d linhas: sobrou %q\n%s", tc.rows, tc.absent, text(target))
 		}
 	}
 }
 
 func TestTinyScreensDoNotPanic(t *testing.T) {
 	for _, size := range [][2]int{{1, 1}, {2, 2}, {5, 1}, {1, 5}, {3, 3}} {
-		c := newCanvas(t, size[0], size[1])
+		target := newCanvas(t, size[0], size[1])
 		for _, area := range []Area{{}, {X: 0, Width: 1}} {
-			PauseBox(c, area, true)
-			CountdownBox(c, area, 3, true)
-			HelpBox(c, area)
-			QuitBox(c, area, 1, false)
-			GameOver(c, area, Result{})
+			PauseBox(target, area, true)
+			CountdownBox(target, area, 3, true)
+			HelpBox(target, area)
+			QuitBox(target, area, 1, false)
+			GameOver(target, area, Result{})
 		}
-		Small(c, 22, 12)
-		Menu(c, "games", []Item{{"snake", "cobrinha"}}, 0)
+		TooSmall(target, 22, 12)
+		Menu(target, "games", []Item{{"snake", "cobrinha"}}, 0)
 	}
 }
 
 func TestMenu(t *testing.T) {
-	c := newCanvas(t, 60, 12)
-	Menu(c, "games", []Item{{"snake", "cobrinha"}, {"outro", ""}}, 1)
-	match(t, c, `games[\s\S]*snake +cobrinha[\s\S]*outro[\s\S]*↑↓ escolhe +Enter/→ joga +1-9 direto +q/Esc sai`, "itens")
+	target := newCanvas(t, 60, 12)
+	Menu(target, "games", []Item{{"snake", "cobrinha"}, {"outro", ""}}, 1)
+	match(t, target, `games[\s\S]*snake +cobrinha[\s\S]*outro[\s\S]*↑↓ escolhe +Enter/→ joga +1-9 direto +q/Esc sai`, "itens")
 
 	selected := 0
-	cols, rows := c.Size()
+	cols, rows := target.Size()
 	for y := range rows {
 		for x := range cols {
-			if _, style, _ := c.At(x, y); style == Selected {
+			if _, style, _ := target.At(x, y); style == Selected {
 				selected++
 			}
 		}

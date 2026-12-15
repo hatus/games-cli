@@ -26,10 +26,10 @@ func shown(t *testing.T, term vt.MockTerm, screen tcell.Screen) string {
 	return b.String()
 }
 
-func fruit(c Canvas) {
-	c.Clear()
-	c.Text(0, 0, "abcdefgh", tcell.StyleDefault)
-	c.Wide(2, 0, apple, tcell.StyleDefault)
+func fruit(target Canvas) {
+	target.Clear()
+	target.Text(0, 0, "abcdefgh", tcell.StyleDefault)
+	target.Wide(2, 0, apple, tcell.StyleDefault)
 }
 
 func TestBoxOverWideGlyph(t *testing.T) {
@@ -41,13 +41,13 @@ func TestBoxOverWideGlyph(t *testing.T) {
 	}
 	for x := 1; x <= 4; x++ {
 		term, screen := screentest.New(t, 8, 1)
-		c := New(screen)
-		fruit(c)
+		target := New(screen)
+		fruit(target)
 		screen.Show()
 		first := shown(t, term, screen)
 
-		fruit(c)
-		c.Text(x, 0, "##", tcell.StyleDefault)
+		fruit(target)
+		target.Text(x, 0, "##", tcell.StyleDefault)
 		screen.Show()
 		open := shown(t, term, screen)
 		screen.Sync()
@@ -55,7 +55,7 @@ func TestBoxOverWideGlyph(t *testing.T) {
 			t.Errorf("x=%d: aberta %s, redesenho %s, quero %s", x, open, full, want[x])
 		}
 
-		fruit(c)
+		fruit(target)
 		screen.Show()
 		if closed := shown(t, term, screen); closed != first {
 			t.Errorf("x=%d: fechada %s, quero %s", x, closed, first)
@@ -74,9 +74,9 @@ func TestWideOverWide(t *testing.T) {
 		{"no mesmo lugar", 3, "[ ][ ][ ][" + apple + "][][ ]"},
 	} {
 		term, screen := screentest.New(t, 6, 1)
-		c := New(screen)
-		c.Wide(3, 0, apple, tcell.StyleDefault)
-		c.Wide(tc.x, 0, apple, tcell.StyleDefault)
+		target := New(screen)
+		target.Wide(3, 0, apple, tcell.StyleDefault)
+		target.Wide(tc.x, 0, apple, tcell.StyleDefault)
 		screen.Show()
 		if got := shown(t, term, screen); got != tc.cells {
 			t.Errorf("%s: %s, quero %s", tc.name, got, tc.cells)
@@ -86,27 +86,27 @@ func TestWideOverWide(t *testing.T) {
 
 func TestWideInLastColumnBecomesSpace(t *testing.T) {
 	_, screen := screentest.New(t, 3, 2)
-	c := New(screen)
-	c.Text(0, 0, "abc", tcell.StyleDefault)
-	c.Wide(2, 0, apple, tcell.StyleDefault)
-	if glyph, _, width := c.At(2, 0); glyph != " " || width != 1 {
+	target := New(screen)
+	target.Text(0, 0, "abc", tcell.StyleDefault)
+	target.Wide(2, 0, apple, tcell.StyleDefault)
+	if glyph, _, width := target.At(2, 0); glyph != " " || width != 1 {
 		t.Errorf("última coluna = %q (largura %d), quero um espaço", glyph, width)
 	}
 }
 
 func TestOutsideIsIgnored(t *testing.T) {
 	_, screen := screentest.New(t, 4, 2)
-	c := New(screen)
-	c.Wide(2, 0, apple, tcell.StyleDefault)
-	c.Text(3, 1, "xyz", tcell.StyleDefault)
-	c.Put(-1, 0, "n", tcell.StyleDefault)
-	c.Put(4, 0, "n", tcell.StyleDefault)
-	c.Put(0, 2, "n", tcell.StyleDefault)
-	c.Wide(-1, 0, apple, tcell.StyleDefault)
-	if glyph, _, _ := c.At(3, 1); glyph != "x" {
+	target := New(screen)
+	target.Wide(2, 0, apple, tcell.StyleDefault)
+	target.Text(3, 1, "xyz", tcell.StyleDefault)
+	target.Put(-1, 0, "n", tcell.StyleDefault)
+	target.Put(4, 0, "n", tcell.StyleDefault)
+	target.Put(0, 2, "n", tcell.StyleDefault)
+	target.Wide(-1, 0, apple, tcell.StyleDefault)
+	if glyph, _, _ := target.At(3, 1); glyph != "x" {
 		t.Errorf("texto na borda = %q, quero x", glyph)
 	}
-	if glyph, _, _ := c.At(2, 0); glyph != apple {
+	if glyph, _, _ := target.At(2, 0); glyph != apple {
 		t.Errorf("escrita fora da tela mexeu no glifo: %q", glyph)
 	}
 }
@@ -114,11 +114,11 @@ func TestOutsideIsIgnored(t *testing.T) {
 // a cor de uma célula não vaza para quem desenha por cima com o estilo padrão
 func TestDefaultStyleDoesNotInheritColor(t *testing.T) {
 	_, screen := screentest.New(t, 4, 1)
-	c := New(screen)
+	target := New(screen)
 	red := tcell.StyleDefault.Foreground(tcell.PaletteColor(1)).Background(tcell.PaletteColor(4))
-	c.Put(0, 0, "a", red)
-	c.Put(0, 0, "b", tcell.StyleDefault)
-	if _, style, _ := c.At(0, 0); style != tcell.StyleDefault {
+	target.Put(0, 0, "a", red)
+	target.Put(0, 0, "b", tcell.StyleDefault)
+	if _, style, _ := target.At(0, 0); style != tcell.StyleDefault {
 		t.Errorf("estilo herdado: %v", style)
 	}
 }

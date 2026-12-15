@@ -33,7 +33,7 @@ const (
 // deps são as dependências que os testes trocam.
 type deps struct {
 	now  func() time.Time
-	rand func(n int) int
+	rand func(bound int) int
 }
 
 // Session é o typer de ponta a ponta: as opções, o teste, o resultado e a
@@ -46,43 +46,43 @@ type Session struct {
 	store  *score.Store
 	warn   func(string)
 	now    func() time.Time
-	rand   func(n int) int
+	rand   func(bound int) int
 
-	choice  choice
-	option  int // a opção que ↑↓ trocam: idioma, modo ou valor
-	test    *test
-	state   state
-	start   time.Time
-	result  ui.TypingResult
-	best    int
-	hasBest bool
-	pasting bool
-	notice  string
-	history history // o que a tela de recordes mostra
-	lastID  int64   // o recorde do último teste; 0 se não foi gravado
+	choice    choice
+	option    optionField // a opção que ↑↓ trocam
+	test      *test
+	state     state
+	start     time.Time
+	result    ui.TypingResult
+	best      int
+	hasBest   bool
+	isPasting bool
+	notice    string
+	history   history // o que a tela de recordes mostra
+	lastID    int64   // o recorde do último teste; 0 se não foi gravado
 }
 
-func newSession(c canvas.Canvas, env game.Env, d deps) *Session {
-	s := &Session{
-		canvas: c,
+func newSession(canvas canvas.Canvas, env game.Env, dependencies deps) *Session {
+	session := &Session{
+		canvas: canvas,
 		cfg:    env.Config,
 		save:   env.SaveConfig,
 		store:  env.Store,
 		warn:   env.Warn,
-		now:    d.now,
-		rand:   d.rand,
+		now:    dependencies.now,
+		rand:   dependencies.rand,
 		choice: choiceFrom(env.Config),
-		option: 2,
+		option: amountField,
 	}
-	if s.warn == nil {
-		s.warn = func(string) {}
+	if session.warn == nil {
+		session.warn = func(string) {}
 	}
-	if s.rand == nil {
-		s.rand = rand.IntN
+	if session.rand == nil {
+		session.rand = rand.IntN
 	}
-	s.reset()
-	s.loadBest()
-	return s
+	session.reset()
+	session.loadBest()
+	return session
 }
 
 // Close salva a escolha, se a pessoa a mudou.
@@ -119,28 +119,21 @@ func (s *Session) Resize() {
 }
 
 // HandleEvent trata um evento; quit para sair do jogo.
-func (s *Session) HandleEvent(ev input.Event) (quit bool) {
-	switch ev.Kind {
+func (s *Session) HandleEvent(event input.Event) (quit bool) {
+	switch event.Kind {
 	case input.Interrupt, input.EOF:
 		return true
-	case input.PasteStart, input.PasteEnd:
-		s.pasting = ev.Kind == input.PasteStart
-		return false
-	case input.FocusIn:
-		return false
-	case input.FocusOut:
-		if !s.expire() && s.state == typing && s.cfg.Bool("pause_on_focus_out") {
-			s.reset()
-			s.notice = lostFocus
-		}
+	case input.PasteStart, input.PasteEnd, input.FocusIn, input.FocusOut:
+		s.terminalEvent(event.Kind)
 		return false
 	}
-	if s.pasting {
+	if s.isPasting {
 		return false
 	}
 	if !s.fits() {
 		// sem teste na tela, o q do aviso de terminal pequeno vale
-		return ev.Kind == input.Esc || ev.Kind == input.Char && (ev.Rune == 'q' || ev.Rune == 'Q')
+		isQuitRune := event.Kind == input.Char && (event.Rune == 'q' || event.Rune == 'Q')
+		return event.Kind == input.Esc || isQuitRune
 	}
 	// o laço trata o que está na fila antes do Update: a tecla pode chegar depois
 	// do tempo, e então não conta
@@ -148,33 +141,52 @@ func (s *Session) HandleEvent(ev input.Event) (quit bool) {
 		return false
 	}
 	s.notice = ""
-	if ev.Kind == input.Records && (s.state == idle || s.state == done) {
+	return s.keyEvent(event)
+}
+
+// terminalEvent trata o que não é tecla: colagem e foco.
+func (s *Session) terminalEvent(kind input.Kind) {
+	switch kind {
+	case input.PasteStart, input.PasteEnd:
+		s.isPasting = kind == input.PasteStart
+	case input.FocusOut:
+		if !s.expire() && s.state == typing && s.cfg.Bool(config.PauseOnFocusOutKey) {
+			s.reset()
+			s.notice = lostFocus
+		}
+	}
+}
+
+// keyEvent entrega a tecla à tela em que a pessoa está.
+func (s *Session) keyEvent(event input.Event) (quit bool) {
+	canOpenRecords := s.state == idle || s.state == done
+	if event.Kind == input.Records && canOpenRecords {
 		s.openRecords()
 		return false
 	}
 	switch s.state {
 	case idle:
-		return s.idleKey(ev)
+		return s.idleKey(event)
 	case typing:
-		s.typingKey(ev)
+		s.typingKey(event)
 	case records:
-		s.recordsKey(ev)
+		s.recordsKey(event)
 	case done:
-		if ev.Kind == input.Tab || ev.Kind == input.Enter || ev.Kind == input.Esc {
+		if event.Kind == input.Tab || event.Kind == input.Enter || event.Kind == input.Esc {
 			s.reset()
 		}
 	}
 	return false
 }
 
-func (s *Session) idleKey(ev input.Event) (quit bool) {
-	switch ev.Kind {
+func (s *Session) idleKey(event input.Event) (quit bool) {
+	switch event.Kind {
 	case input.Esc:
 		return true
 	case input.Left:
-		s.option = (s.option + 2) % 3
+		s.option = (s.option + optionFields - 1) % optionFields
 	case input.Right:
-		s.option = (s.option + 1) % 3
+		s.option = (s.option + 1) % optionFields
 	case input.Up:
 		s.choose(1)
 	case input.Down:
@@ -182,21 +194,21 @@ func (s *Session) idleKey(ev input.Event) (quit bool) {
 	case input.Tab:
 		s.reset()
 	case input.Char:
-		if ev.Rune != ' ' {
+		if event.Rune != ' ' {
 			s.state, s.start = typing, s.now()
-			s.typingKey(ev)
+			s.typingKey(event)
 		}
 	}
 	return false
 }
 
-func (s *Session) typingKey(ev input.Event) {
-	switch ev.Kind {
+func (s *Session) typingKey(event input.Event) {
+	switch event.Kind {
 	case input.Esc, input.Tab:
 		s.reset()
 		return
 	case input.Char:
-		s.test.typeRune(ev.Rune)
+		s.test.typeRune(event.Rune)
 	case input.Backspace:
 		s.test.backspace()
 	case input.DeleteWord:
@@ -223,7 +235,7 @@ func (s *Session) reset() {
 	s.state, s.notice = idle, ""
 }
 
-func (s *Session) loadBest() { s.best, s.hasBest = s.store.BestOf(gameName, s.choice.label()) }
+func (s *Session) loadBest() { s.best, s.hasBest = s.store.BestByMode(gameName, s.choice.label()) }
 
 func (s *Session) deadline() time.Time {
 	return s.start.Add(time.Duration(s.choice.seconds) * time.Second)
@@ -241,32 +253,38 @@ func (s *Session) expire() bool {
 // finish mostra o resultado e grava o recorde do teste completo.
 func (s *Session) finish(elapsed time.Duration) {
 	s.state = done
-	r := ui.TypingResult{Mode: s.choice.label()}
-	r.WPM, r.Raw, r.Accuracy = s.test.stats(elapsed)
-	r.Correct, r.Wrong, r.Extra, r.Missed = s.test.letters()
+	result := ui.TypingResult{Mode: s.choice.label()}
+	result.WPM, result.Raw, result.Accuracy = s.test.stats(elapsed)
+	result.Correct, result.Wrong, result.Extra, result.Missed = s.test.letters()
 	seconds := int(elapsed.Round(time.Second) / time.Second)
 	if s.choice.mode == modeWords {
-		r.Mode += fmt.Sprintf(" em %ds", seconds)
+		result.Mode += fmt.Sprintf(" em %ds", seconds)
 	}
 	s.lastID = 0
-	if r.WPM > 0 && s.store != nil {
-		meta := recordMeta{
-			Mode: s.choice.label(), Accuracy: r.Accuracy, Raw: r.Raw,
-			CharsOK: r.Correct, CharsWrong: r.Wrong, CharsExtra: r.Extra, CharsMissed: r.Missed,
-		}
-		meta.WordsOK, meta.WordsWrong = s.test.wordCount()
-		id, err := s.store.Record(gameName, r.WPM, seconds, meta)
-		if err != nil {
-			s.warn("typer: o recorde não foi gravado: " + err.Error())
-		} else {
-			s.lastID = id
-			if !s.hasBest || r.WPM > s.best {
-				r.NewBest = true
-				s.best, s.hasBest = r.WPM, true
-			}
-		}
+	if result.WPM > 0 && s.store != nil {
+		result.NewBest = s.saveRecord(result, seconds)
 	}
-	s.result = r
+	s.result = result
+}
+
+// saveRecord grava o resultado e diz se é o novo recorde do modo.
+func (s *Session) saveRecord(result ui.TypingResult, seconds int) (isNewBest bool) {
+	meta := recordMeta{
+		Mode: s.choice.label(), Accuracy: result.Accuracy, Raw: result.Raw,
+		CharsOK: result.Correct, CharsWrong: result.Wrong, CharsExtra: result.Extra, CharsMissed: result.Missed,
+	}
+	meta.WordsOK, meta.WordsWrong = s.test.wordCount()
+	id, err := s.store.Record(gameName, result.WPM, seconds, meta)
+	if err != nil {
+		s.warn("typer: o recorde não foi gravado: " + err.Error())
+		return false
+	}
+	s.lastID = id
+	if s.hasBest && result.WPM <= s.best {
+		return false
+	}
+	s.best, s.hasBest = result.WPM, true
+	return true
 }
 
 func (s *Session) fits() bool {

@@ -41,22 +41,22 @@ type job struct {
 // Sound toca os sons: afplay no macOS, o sino do terminal no resto. Só a
 // goroutine do jogo o usa.
 type Sound struct {
-	enabled bool
-	start   func(file string) (process, error) // nil: só o sino
-	beep    func()
-	warn    func(string)
-	warned  bool
-	jobs    []*job
+	isEnabled bool
+	start     func(file string) (process, error) // nil: só o sino
+	beep      func()
+	warn      func(string)
+	hasWarned bool
+	jobs      []*job
 }
 
 // newSound cria o som da partida. beep toca o sino do terminal, e warn recebe o
 // aviso de falha (no máximo um).
 func newSound(enabled bool, beep func(), warn func(string)) *Sound {
-	s := &Sound{enabled: enabled, beep: beep, warn: warn}
+	sound := &Sound{isEnabled: enabled, beep: beep, warn: warn}
 	if _, err := os.Stat(afplayPath); runtime.GOOS == "darwin" && err == nil {
-		s.start = startAfplay
+		sound.start = startAfplay
 	}
-	return s
+	return sound
 }
 
 type command struct{ *exec.Cmd }
@@ -75,11 +75,11 @@ func startAfplay(file string) (process, error) {
 }
 
 // SetEnabled liga ou desliga os próximos sons.
-func (s *Sound) SetEnabled(enabled bool) { s.enabled = enabled }
+func (s *Sound) SetEnabled(enabled bool) { s.isEnabled = enabled }
 
 // Play toca o som do momento, sem esperar.
 func (s *Sound) Play(cue Cue) {
-	if !s.enabled {
+	if !s.isEnabled {
 		return
 	}
 	s.reap()
@@ -88,13 +88,13 @@ func (s *Sound) Play(cue Cue) {
 		if cue == CueDied {
 			file = bassoSound
 		}
-		if p, err := s.start(file); err == nil {
-			j := &job{process: p, done: make(chan struct{})}
+		if player, err := s.start(file); err == nil {
+			playing := &job{process: player, done: make(chan struct{})}
 			go func() {
-				j.err = p.Wait()
-				close(j.done)
+				playing.err = player.Wait()
+				close(playing.done)
 			}()
-			s.jobs = append(s.jobs, j)
+			s.jobs = append(s.jobs, playing)
 			return
 		}
 	}
@@ -104,21 +104,21 @@ func (s *Sound) Play(cue Cue) {
 // reap recolhe os sons que já terminaram, sem esperar pelos outros.
 func (s *Sound) reap() {
 	var pending []*job
-	for _, j := range s.jobs {
+	for _, playing := range s.jobs {
 		select {
-		case <-j.done:
-			s.report(j.err)
+		case <-playing.done:
+			s.report(playing.err)
 		default:
-			pending = append(pending, j)
+			pending = append(pending, playing)
 		}
 	}
 	s.jobs = pending
 }
 
 func (s *Sound) report(err error) {
-	if err != nil && !s.warned {
+	if err != nil && !s.hasWarned {
 		s.warn(soundFailed)
-		s.warned = true
+		s.hasWarned = true
 	}
 }
 
@@ -132,9 +132,9 @@ func (s *Sound) Finish(grace time.Duration) {
 			s.report(s.jobs[0].err)
 			s.jobs = s.jobs[1:]
 		case <-timeout:
-			for _, j := range s.jobs {
-				_ = j.process.Terminate()
-				<-j.done
+			for _, playing := range s.jobs {
+				_ = playing.process.Terminate()
+				<-playing.done
 			}
 			s.jobs = nil
 		}

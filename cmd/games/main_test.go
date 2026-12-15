@@ -40,15 +40,15 @@ func newRig(t *testing.T) *rig {
 	dir := t.TempDir()
 	t.Setenv("GAMES_CLI_DB", filepath.Join(dir, "scores.db"))
 	t.Setenv("GAMES_CLI_CONF", filepath.Join(dir, "conf"))
-	r := &rig{t: t, dir: dir, out: &bytes.Buffer{}, err: &bytes.Buffer{}}
-	r.app = &app{
+	testRig := &rig{t: t, dir: dir, out: &bytes.Buffer{}, err: &bytes.Buffer{}}
+	testRig.app = &app{
 		ctx:        context.Background(),
 		signalCode: func() int { return 143 },
-		stdout:     r.out, stderr: r.err,
+		stdout:     testRig.out, stderr: testRig.err,
 		games: newRegistry(builtinGames()...),
 		isTTY: func() bool { return false },
 	}
-	return r
+	return testRig
 }
 
 // withTerminal dá ao rig um terminal simulado de 80x24.
@@ -113,12 +113,12 @@ func TestSize(t *testing.T) {
 	if expect(t, typer, 0); typer.out != "80 24\n" {
 		t.Errorf("o typer usa o terminal todo: %q", typer.out)
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got := newRig(t).run("size", "snake", c.cols, c.rows)
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			got := newRig(t).run("size", "snake", testCase.cols, testCase.rows)
 			expect(t, got, 0)
-			if got.out != c.want {
-				t.Errorf("size: %q, quero %q", got.out, c.want)
+			if got.out != testCase.want {
+				t.Errorf("size: %q, quero %q", got.out, testCase.want)
 			}
 		})
 	}
@@ -135,15 +135,15 @@ func TestSize(t *testing.T) {
 }
 
 func TestSizeFixedBoardBiggerThanTerminal(t *testing.T) {
-	r := newRig(t)
-	conf := filepath.Join(r.dir, "conf")
+	testRig := newRig(t)
+	conf := filepath.Join(testRig.dir, "conf")
 	if err := os.MkdirAll(conf, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(conf, "snake.yaml"), []byte("board: 100x50\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := r.run("size", "snake", "80", "24")
+	got := testRig.run("size", "snake", "80", "24")
 	expect(t, got, 0)
 	if got.out != "202 54\n" {
 		t.Errorf("size com tabuleiro fixo: %q", got.out)
@@ -151,9 +151,9 @@ func TestSizeFixedBoardBiggerThanTerminal(t *testing.T) {
 }
 
 func TestSizeGameWithoutSize(t *testing.T) {
-	r := newRig(t)
-	r.app.games = newRegistry(game.Game{Name: "cheio"})
-	got := r.run("size", "cheio", "80", "24")
+	testRig := newRig(t)
+	testRig.app.games = newRegistry(game.Game{Name: "cheio"})
+	got := testRig.run("size", "cheio", "80", "24")
 	expect(t, got, 0)
 	if got.out != "80 24\n" {
 		t.Errorf("jogo sem Size usa o terminal todo: %q", got.out)
@@ -166,9 +166,9 @@ type fullDisk struct{}
 func (fullDisk) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
 
 func TestWriteFailureIsAnError(t *testing.T) {
-	r := newRig(t)
-	r.app.stdout = fullDisk{}
-	got := r.run("list")
+	testRig := newRig(t)
+	testRig.app.stdout = fullDisk{}
+	got := testRig.run("list")
 	expect(t, got, 1)
 	if !strings.Contains(got.err, "no space left on device") {
 		t.Errorf("stderr deveria dizer por que a saída falhou: %q", got.err)
@@ -230,8 +230,8 @@ func TestPlayWithoutTerminal(t *testing.T) {
 }
 
 func TestScores(t *testing.T) {
-	r := newRig(t)
-	got := r.run("scores")
+	testRig := newRig(t)
+	got := testRig.run("scores")
 	expect(t, got, 0)
 	contains(t, got.out, "nenhuma partida registrada", "scores vazio")
 
@@ -252,37 +252,37 @@ func TestScores(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	contains(t, r.run("scores", "typer").out, "0m30s  pt tempo 30s  96%  bruto 66  29/31 palavras\n", "o meta no fim da linha")
-	got = r.run("scores", "snake")
+	contains(t, testRig.run("scores", "typer").out, "0m30s  pt tempo 30s  96%  bruto 66  29/31 palavras\n", "o meta no fim da linha")
+	got = testRig.run("scores", "snake")
 	expect(t, got, 0)
 	if !regexp.MustCompile(`^snake\n {2} 1\. {6}7  \S+ \S+  1m35s\n {2} 2\. {6}3 `).MatchString(got.out) {
 		t.Errorf("top mal formatado:\n%s", got.out)
 	}
-	all := r.run("scores")
+	all := testRig.run("scores")
 	if !strings.HasPrefix(all.out, got.out) {
 		t.Errorf("scores sem jogo deveria listar os jogos com partidas:\n%s", all.out)
 	}
 }
 
 func TestBackupAndRestore(t *testing.T) {
-	r := newRig(t)
-	file := filepath.Join(r.dir, "b.tar.gz")
-	got := r.run("backup", file)
+	testRig := newRig(t)
+	file := filepath.Join(testRig.dir, "b.tar.gz")
+	got := testRig.run("backup", file)
 	expect(t, got, 0)
 	if !regexp.MustCompile(`(?m)^backup: .*b\.tar\.gz$`).MatchString(got.out) {
 		t.Errorf("backup deveria informar o arquivo: %q", got.out)
 	}
-	got = r.run("restore", file, "--merge")
+	got = testRig.run("restore", file, "--merge")
 	expect(t, got, 0)
 	contains(t, got.out, "juntadas: 0 nova", "relatório do restore")
-	got = r.run("restore", filepath.Join(r.dir, "nada.tar.gz"))
+	got = testRig.run("restore", filepath.Join(testRig.dir, "nada.tar.gz"))
 	expect(t, got, 1)
 	contains(t, got.err, "não existe", "explica")
 }
 
 func TestPlayShowsConfigWarningAfterScreenCloses(t *testing.T) {
-	r := newRig(t)
-	r.withTerminal()
+	testRig := newRig(t)
+	testRig.withTerminal()
 	conf := os.Getenv("GAMES_CLI_CONF")
 	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
@@ -291,8 +291,8 @@ func TestPlayShowsConfigWarningAfterScreenCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan result)
-	go func() { done <- r.run("snake") }()
-	term := <-r.terms // só existe depois de openScreen
+	go func() { done <- testRig.run("snake") }()
+	term := <-testRig.terms // só existe depois de openScreen
 	term.SendRaw([]byte("q"))
 	waitForText(t, term, "Sair?")
 	term.SendRaw([]byte("\r"))
@@ -307,21 +307,21 @@ func TestPlayShowsConfigWarningAfterScreenCloses(t *testing.T) {
 }
 
 func TestSignalEndsGameWithCode(t *testing.T) {
-	r := newRig(t)
-	r.withTerminal()
+	testRig := newRig(t)
+	testRig.withTerminal()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	r.app.ctx = ctx
-	expect(t, r.run("snake"), 143)
-	expect(t, r.run(), 143)
+	testRig.app.ctx = ctx
+	expect(t, testRig.run("snake"), 143)
+	expect(t, testRig.run(), 143)
 }
 
 func TestMenuPlaysAGameAndComesBack(t *testing.T) {
-	r := newRig(t)
-	r.withTerminal()
+	testRig := newRig(t)
+	testRig.withTerminal()
 	done := make(chan result)
-	go func() { done <- r.run() }()
-	term := <-r.terms
+	go func() { done <- testRig.run() }()
+	term := <-testRig.terms
 	waitForText(t, term, "escolhe")
 	term.SendRaw([]byte("1")) // escolhe a cobrinha
 	waitForText(t, term, "Começa em")
@@ -349,11 +349,11 @@ func TestMenuPlaysAGameAndComesBack(t *testing.T) {
 // Sem SIGHUP, a leitura do tty falhando no meio da partida (EOF) tem de fechar o
 // menu também: o tcell entrega um único EventError e o menu esperaria para sempre.
 func TestMenuClosesWhenTheTerminalIsGone(t *testing.T) {
-	r := newRig(t)
-	r.withTerminal()
+	testRig := newRig(t)
+	testRig.withTerminal()
 	done := make(chan result)
-	go func() { done <- r.run() }()
-	term := <-r.terms
+	go func() { done <- testRig.run() }()
+	term := <-testRig.terms
 	waitForText(t, term, "escolhe")
 	term.SendRaw([]byte("1")) // escolhe a cobrinha
 	waitForText(t, term, "Começa em")
@@ -367,7 +367,7 @@ func TestMenuClosesWhenTheTerminalIsGone(t *testing.T) {
 }
 
 func TestMenuShowsRecord(t *testing.T) {
-	r := newRig(t)
+	testRig := newRig(t)
 	store, err := score.Open(score.DefaultPath())
 	if err != nil {
 		t.Fatal(err)
@@ -376,11 +376,11 @@ func TestMenuShowsRecord(t *testing.T) {
 	if _, err := store.Record("snake", 42, 10, nil); err != nil {
 		t.Fatal(err)
 	}
-	items := r.app.menuItems(store)
+	items := testRig.app.menuItems(store)
 	if len(items) != 2 || !strings.HasPrefix(items[0].Detail, "recorde 42 · cobrinha") {
 		t.Errorf("itens do menu: %+v", items)
 	}
-	if got := r.app.menuItems(nil); strings.Contains(got[0].Detail, "recorde") {
+	if got := testRig.app.menuItems(nil); strings.Contains(got[0].Detail, "recorde") {
 		t.Errorf("sem banco não há recorde: %+v", got)
 	}
 }
@@ -413,8 +413,8 @@ func waitForText(t *testing.T, term vt.MockTerm, want string) {
 // Sem o foco ligado na tela, o terminal não avisa a perda de foco e a partida
 // não pausa.
 func TestFocusOutPausesTheGame(t *testing.T) {
-	r := newRig(t)
-	r.withTerminal()
+	testRig := newRig(t)
+	testRig.withTerminal()
 	conf := os.Getenv("GAMES_CLI_CONF")
 	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
@@ -423,8 +423,8 @@ func TestFocusOutPausesTheGame(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan result)
-	go func() { done <- r.run("snake") }()
-	term := <-r.terms
+	go func() { done <- testRig.run("snake") }()
+	term := <-testRig.terms
 	term.FocusEvent(false)
 	// parada, a partida seguiria até bater na parede em menos de 1 s
 	time.Sleep(1500 * time.Millisecond)

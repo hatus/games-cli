@@ -33,15 +33,15 @@ func newRegistry(games ...game.Game) registry {
 	for i := range games {
 		games[i].Description = controlChars.ReplaceAllString(games[i].Description, " ")
 	}
-	return slices.SortedFunc(slices.Values(games), func(a, b game.Game) int {
-		return strings.Compare(a.Name, b.Name)
+	return slices.SortedFunc(slices.Values(games), func(left, right game.Game) int {
+		return strings.Compare(left.Name, right.Name)
 	})
 }
 
 func (r registry) find(name string) (game.Game, bool) {
-	for _, g := range r {
-		if g.Name == name {
-			return g, true
+	for _, entry := range r {
+		if entry.Name == name {
+			return entry, true
 		}
 	}
 	return game.Game{}, false
@@ -50,9 +50,9 @@ func (r registry) find(name string) (game.Game, bool) {
 // list é o texto do `games list`: nome, TAB, descrição, um jogo por linha. É o
 // contrato com quem lista os jogos de fora.
 func (r registry) list() string {
-	var b strings.Builder
-	for _, g := range r {
-		b.WriteString(g.Name + "\t" + g.Description + "\n")
+	var output strings.Builder
+	for _, entry := range r {
+		output.WriteString(entry.Name + "\t" + entry.Description + "\n")
 	}
-	return b.String()
+	return output.String()
 }

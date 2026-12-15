@@ -56,13 +56,13 @@ func TestSettingsKeys(t *testing.T) {
 }
 
 func TestSettingsBox(t *testing.T) {
-	c := newCanvas(t, 80, 24)
+	target := newCanvas(t, 80, 24)
 	s := sample()
 	s.Note = "* aviso"
-	SettingsBox(c, s)
-	match(t, c, `Configurações[\s\S]*▸ Som +\[x\][\s\S]*Velocidade inicial ◂━─+ +8 ▸[\s\S]*‹ auto ›`, "linhas")
-	match(t, c, `dica do som[\s\S]*\* aviso[\s\S]*<space>/p marca[\s\S]*Enter salvar`, "rodapé")
-	noEllipsis(t, c, "diálogo largo")
+	SettingsBox(target, s)
+	match(t, target, `Configurações[\s\S]*▸ Som +\[x\][\s\S]*Velocidade inicial ◂━─+ +8 ▸[\s\S]*‹ auto ›`, "linhas")
+	match(t, target, `dica do som[\s\S]*\* aviso[\s\S]*<space>/p marca[\s\S]*Enter salvar`, "rodapé")
+	noEllipsis(t, target, "diálogo largo")
 
 	for _, label := range []string{"A", "B", "C", "D"} {
 		s.Rows = append(s.Rows, SettingRow{Key: label, Label: label, Kind: ToggleKind})

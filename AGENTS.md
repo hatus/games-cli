@@ -34,6 +34,57 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
   The versioned `conf/*.yaml.example` files are copied by `install.sh` and never
   read at runtime. The database lives in the XDG data dir.
 
+## Code conventions
+
+The goal is code a newcomer reads once. `golangci-lint run` (`.golangci.yml`)
+enforces part of this and must pass; never silence a linter without
+`//nolint:<linter> // <reason>`.
+
+**Language.** Identifiers in English; comments, commits and user-facing text in
+pt-BR.
+
+**Names.** Length follows scope.
+
+- One or two letters only for: receivers (the same in every method of the
+  type), indices of loops that fit in a few lines (`i`, `j`), coordinates
+  (`x`, `y`) and the idioms `ok`, `err`, `ctx`, `db`, `tx`, `id`,
+  `t *testing.T`, `w io.Writer`, `r io.Reader`.
+- Everything else says what it holds: `opts` not `o`, `entry` not `e`,
+  `match` not `m`, `word` not `w`, `canvas` not `c`. If the function body also
+  needs the `canvas` package, name the value `target`.
+- Unexported bool struct fields read as a question: `isFocused`, `hasFruit`,
+  `canWrap`.
+- No stuttering: `snake.Game`, not `snake.SnakeGame`.
+
+**Functions.** One job each, about 40 lines. At most 4 parameters, `ctx` not
+counted (beyond that, pass a struct); drawing helpers that take a canvas plus
+coordinates and sizes are exempt. Return early and drop `else` after `return`.
+Name the parts of a condition that mixes `&&` and `||`.
+
+**Files.** One responsibility per file. Methods of a type may be spread over
+files of the same package (`session.go`, `modal.go`, `record.go`). Split a file
+that passes ~400 lines.
+
+`_test.go` files are exempt from the length limits, and may use short names when
+the meaning is obvious from the next lines.
+
+**Layers.**
+
+- `rules.go` is pure: no tty, clock or I/O; the RNG is injected.
+- `session.go` is the state machine, testable without a terminal.
+- `draw.go` only draws.
+- Persistence and files live in `internal/score`, `internal/config` and
+  `internal/backup`.
+- Dependencies come in as values (`deps`, `game.Env`, `Options`). Add an
+  interface, on the consumer side, only when there are two implementations or a
+  test needs one.
+
+**Config keys.** Each game declares constants for its schema keys
+(`boardKey = "board"`); no key literal outside the schema and those constants.
+
+**Magic values.** A domain number gets a named constant. Layout arithmetic in
+drawing code may stay literal.
+
 ## Commands
 
 ```bash
@@ -55,16 +106,17 @@ first two to temporary paths when running the game by hand: the real
 
 | Path | Role |
 |---|---|
+| `.golangci.yml` | linters and thresholds behind the code conventions |
 | `cmd/games/` | dispatcher (`main.go`: `run(args, stdout, stderr) int`), `registry.go`, `data.go` (scores/backup/restore), `play.go` (screen and signals) |
 | `internal/config/` | schema (flat dotted keys), defaults → `games.yaml` → `<game>.yaml`, validation with warnings; `save.go` edits `<game>.yaml` keeping comments |
 | `internal/score/` | SQLite scores, `PRAGMA user_version` migrations, WAL |
-| `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1 |
+| `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1: `create.go`, `restore.go` (database), `restore_config.go` (`.yaml`), `archive.go`, `files.go` |
 | `internal/input/` | tcell events → typed events: `Translate` (arrows, WASD/hjkl, pause, focus) and `Typing` (every printable rune, Backspace, paste) |
 | `internal/canvas/` | cell writer over tcell; writing on half of a wide glyph erases the whole glyph |
 | `internal/loop/` | fixed tick, pause states (`running`/`paused`/`resuming`), injectable clock |
 | `internal/ui/` | boxes, pause, countdown, help, `Sair?`, "terminal pequeno", game over, menu, settings dialog (`settings.go`), typing result (`typing.go`); every notice box goes through `dialog.go` |
 | `internal/game/` | `Game` and `Env`, the contract between `games` and each game; `run.go` is the one event loop every game uses |
-| `internal/game/snake/` | `rules.go` (pure, injectable RNG), `session.go` (state machine, no tty), `draw.go`, `settings.go` (dialog rows), `sound.go`, `play.go` |
+| `internal/game/snake/` | `rules.go` (pure, injectable RNG), `session.go` (state machine, no tty: struct, clock, new game), `events.go` (keys and focus), `modal.go` (help, quit, settings), `record.go` (scores), `draw.go`, `settings.go` (dialog rows), `sound.go`, `play.go` |
 | `internal/game/typer/` | typing test: `rules.go` (pure, injectable RNG, no clock), `session.go` (state machine, no tty), `draw.go`, `records.go` (history screen), `play.go`, `words/*.txt` (lists written for this repo: never copy another program's) |
 | `internal/screentest/` | tcell `SimulationScreen` helpers for tests |
 | `install.sh` | release download + sha256 + install (bash 3.2, body inside `main`) |

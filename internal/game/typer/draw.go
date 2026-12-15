@@ -20,21 +20,21 @@ var wrongStyle = tcell.StyleDefault.Foreground(tcell.PaletteColor(167)).Underlin
 
 // Draw desenha o quadro inteiro; quem chama dá o Show.
 func (s *Session) Draw() {
-	c := s.canvas
+	canvas := s.canvas
 	if !s.fits() {
-		ui.Small(c, needCols, needRows)
+		ui.TooSmall(canvas, needCols, needRows)
 		return
 	}
-	c.Clear()
+	canvas.Clear()
 	if s.state == records {
 		s.drawRecords()
 		return
 	}
 	if s.state == done {
-		ui.TypingBox(c, ui.Area{}, s.result)
+		ui.TypingBox(canvas, ui.Area{}, s.result)
 		return
 	}
-	cols, rows := c.Size()
+	cols, rows := canvas.Size()
 	width := min(cols-4, maxWidth)
 	x := (cols - width) / 2
 	top := max((rows-textLines-5)/2, 0)
@@ -89,11 +89,11 @@ func (s *Session) drawOptions(y int) {
 	values := []string{s.choice.languageName(), s.choice.modeName(), s.choice.amount()}
 
 	cols, _ := s.canvas.Size()
-	length := func(gap int) (n int) {
+	length := func(gap int) (total int) {
 		for i := range values {
-			n += utf8.RuneCountInString(names[i]) + utf8.RuneCountInString(values[i])
+			total += utf8.RuneCountInString(names[i]) + utf8.RuneCountInString(values[i])
 		}
-		return n + 2*gap
+		return total + 2*gap
 	}
 	gap := 3
 	if length(gap) > cols {
@@ -104,7 +104,7 @@ func (s *Session) drawOptions(y int) {
 		s.canvas.Text(x, y, names[i], ui.Dim)
 		x += utf8.RuneCountInString(names[i])
 		style := tcell.StyleDefault
-		if i == s.option {
+		if optionField(i) == s.option {
 			style = ui.Selected
 		}
 		s.canvas.Text(x, y, value, style)
@@ -116,8 +116,8 @@ func (s *Session) drawOptions(y int) {
 // das suas palavras. Para na linha que sobra abaixo da palavra atual.
 func (t *test) lines(width int) (lines [][]int, current int) {
 	used := 0
-	for i, w := range t.words {
-		size := max(len(w.target), len(w.typed))
+	for i, word := range t.words {
+		size := max(len(word.target), len(word.typed))
 		if len(lines) == 0 || used+1+size > width {
 			if len(lines) >= current+textLines && i > t.current {
 				break
@@ -150,30 +150,30 @@ func (s *Session) drawText(x, y, width int) {
 // drawWord escreve a palavra i e devolve a coluna seguinte. O cursor é a próxima
 // letra, ou o espaço depois da palavra.
 func (s *Session) drawWord(x, y, i int) int {
-	w := s.test.words[i]
+	word := s.test.words[i]
 	cursor := -1
 	if i == s.test.current {
-		cursor = len(w.typed)
+		cursor = len(word.typed)
 	}
-	size := max(len(w.target), len(w.typed))
-	for n := range size {
-		var r rune
+	size := max(len(word.target), len(word.typed))
+	for position := range size {
+		var letter rune
 		var style tcell.Style
 		switch {
-		case n >= len(w.target):
-			r, style = w.typed[n], wrongStyle
-		case n >= len(w.typed):
-			r, style = w.target[n], ui.Dim
-		case w.typed[n] == w.target[n]:
-			r, style = w.target[n], tcell.StyleDefault
+		case position >= len(word.target):
+			letter, style = word.typed[position], wrongStyle
+		case position >= len(word.typed):
+			letter, style = word.target[position], ui.Dim
+		case word.typed[position] == word.target[position]:
+			letter, style = word.target[position], tcell.StyleDefault
 		default:
-			r, style = w.target[n], wrongStyle
+			letter, style = word.target[position], wrongStyle
 		}
 		// palavra deixada pela metade: o que faltou também é erro
-		if i < s.test.current && n >= len(w.typed) {
+		if i < s.test.current && position >= len(word.typed) {
 			style = wrongStyle
 		}
-		s.canvas.Put(x+n, y, string(r), style.Reverse(n == cursor))
+		s.canvas.Put(x+position, y, string(letter), style.Reverse(position == cursor))
 	}
 	if cursor == size {
 		s.canvas.Put(x+size, y, " ", tcell.StyleDefault.Reverse(true))
@@ -184,25 +184,25 @@ func (s *Session) drawWord(x, y, i int) int {
 // Sem largura para as setas no rodapé, elas vão na linha arrows.
 func (s *Session) drawFooter(arrows, y int) {
 	cols, _ := s.canvas.Size()
-	records := [2]string{"Ctrl+R", "recordes"}
-	keys := [][2]string{{"←→", "opção"}, {"↑↓", "muda"}, {"Tab", "outro texto"}, records, {"Esc", "sai"}}
+	records := ui.Hint{Key: "Ctrl+R", Label: "recordes"}
+	keys := []ui.Hint{{Key: "←→", Label: "opção"}, {Key: "↑↓", Label: "muda"}, {Key: "Tab", Label: "outro texto"}, records, {Key: "Esc", Label: "sai"}}
 	if ui.HintsWidth(keys, cols) > cols {
-		keys = [][2]string{{"←→↑↓", "opções"}, records, {"Esc", "sai"}}
+		keys = []ui.Hint{{Key: "←→↑↓", Label: "opções"}, records, {Key: "Esc", Label: "sai"}}
 	}
 	if ui.HintsWidth(keys, cols) > cols {
-		keys = [][2]string{records, {"Esc", "sai"}}
+		keys = []ui.Hint{records, {Key: "Esc", Label: "sai"}}
 		if s.state == idle {
-			s.hints(arrows, [][2]string{{"←→", "opção"}, {"↑↓", "muda"}})
+			s.hints(arrows, []ui.Hint{{Key: "←→", Label: "opção"}, {Key: "↑↓", Label: "muda"}})
 		}
 	}
 	if s.state == typing {
-		keys = [][2]string{{"Tab", "recomeça"}, {"Esc", "cancela"}}
+		keys = []ui.Hint{{Key: "Tab", Label: "recomeça"}, {Key: "Esc", Label: "cancela"}}
 	}
 	s.hints(y, keys)
 }
 
 // hints centraliza os atalhos na linha y.
-func (s *Session) hints(y int, keys [][2]string) {
+func (s *Session) hints(y int, keys []ui.Hint) {
 	cols, _ := s.canvas.Size()
 	ui.Hints(s.canvas, max(cols-ui.HintsWidth(keys, cols), 0)/2, y, cols, keys)
 }

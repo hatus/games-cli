@@ -17,19 +17,19 @@ import (
 
 func TestBuiltinGamesAreValid(t *testing.T) {
 	seen := map[string]bool{}
-	for _, g := range builtinGames() {
-		if !namePattern.MatchString(g.Name) {
-			t.Errorf("nome de jogo inválido %q", g.Name)
+	for _, registered := range builtinGames() {
+		if !namePattern.MatchString(registered.Name) {
+			t.Errorf("nome de jogo inválido %q", registered.Name)
 		}
-		if slices.Contains(reserved, g.Name) {
-			t.Errorf("%q é um subcomando do games", g.Name)
+		if slices.Contains(reserved, registered.Name) {
+			t.Errorf("%q é um subcomando do games", registered.Name)
 		}
-		if seen[g.Name] {
-			t.Errorf("jogo %q repetido", g.Name)
+		if seen[registered.Name] {
+			t.Errorf("jogo %q repetido", registered.Name)
 		}
-		seen[g.Name] = true
-		if g.Description == "" || g.Play == nil {
-			t.Errorf("%q sem descrição ou sem Play", g.Name)
+		seen[registered.Name] = true
+		if registered.Description == "" || registered.Play == nil {
+			t.Errorf("%q sem descrição ou sem Play", registered.Name)
 		}
 	}
 	if len(seen) == 0 {
@@ -87,8 +87,8 @@ func TestExampleConfigsMatchSchemas(t *testing.T) {
 		schema []config.Field
 	}
 	targets := []target{{name: "games"}}
-	for _, g := range builtinGames() {
-		targets = append(targets, target{g.Name, g.Name, g.Schema})
+	for _, registered := range builtinGames() {
+		targets = append(targets, target{registered.Name, registered.Name, registered.Schema})
 	}
 	examples, err := filepath.Glob(filepath.Join(confDir, "*.yaml.example"))
 	if err != nil {
@@ -108,8 +108,8 @@ func TestExampleConfigsMatchSchemas(t *testing.T) {
 				fields = tg.schema
 			}
 			var want []string
-			for _, f := range fields {
-				want = append(want, f.Key)
+			for _, field := range fields {
+				want = append(want, field.Key)
 			}
 			slices.Sort(want)
 			if got := flatKeys(t, data); !slices.Equal(got, want) {
@@ -142,4 +142,12 @@ func sortedPairs(v config.Values) []string {
 func formatValue(v any) string {
 	data, _ := yaml.Marshal(v)
 	return string(data)
+}
+
+func TestCommandsAreReserved(t *testing.T) {
+	for name := range commands {
+		if namePattern.MatchString(name) && !slices.Contains(reserved, name) {
+			t.Errorf("%q é um subcomando fora de reserved", name)
+		}
+	}
 }

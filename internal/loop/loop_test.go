@@ -15,8 +15,8 @@ func (c *clock) now() time.Time          { return c.t }
 func (c *clock) advance(d time.Duration) { c.t = c.t.Add(d) }
 
 func newLoop() (*Loop, *clock) {
-	c := &clock{t: time.Unix(100, 0)}
-	return New(tick, 3*time.Second, c.now), c
+	fakeClock := &clock{t: time.Unix(100, 0)}
+	return New(tick, 3*time.Second, fakeClock.now), fakeClock
 }
 
 func wantState(t *testing.T, l *Loop, state State, reason Reason, step string) {
@@ -27,30 +27,30 @@ func wantState(t *testing.T, l *Loop, state State, reason Reason, step string) {
 }
 
 // finishCountdown leva uma contagem em andamento até o fim.
-func finishCountdown(l *Loop, c *clock) {
-	c.advance(3 * time.Second)
+func finishCountdown(l *Loop, fakeClock *clock) {
+	fakeClock.advance(3 * time.Second)
 	l.Advance()
 }
 
 func TestTick(t *testing.T) {
-	l, c := newLoop()
+	l, fakeClock := newLoop()
 	wantState(t, l, Running, NoReason, "começo")
 	if l.Advance() {
 		t.Error("tick antes da hora")
 	}
-	c.advance(tick)
+	fakeClock.advance(tick)
 	if !l.Advance() || l.Advance() {
 		t.Error("quero um e só um tick")
 	}
-	c.advance(10 * time.Second)
+	fakeClock.advance(10 * time.Second)
 	if !l.Advance() || l.Advance() {
 		t.Error("depois de suspenso, os ticks perdidos não se acumulam")
 	}
 }
 
 func TestShortLagIsMadeUp(t *testing.T) {
-	l, c := newLoop()
-	c.advance(3 * tick)
+	l, fakeClock := newLoop()
+	fakeClock.advance(3 * tick)
 	for i := range 3 {
 		if !l.Advance() {
 			t.Fatalf("faltou o tick %d", i+1)
@@ -62,10 +62,10 @@ func TestShortLagIsMadeUp(t *testing.T) {
 }
 
 func TestFocusPauseAndCountdown(t *testing.T) {
-	l, c := newLoop()
+	l, fakeClock := newLoop()
 	l.Handle(input.FocusOut)
 	wantState(t, l, Paused, Focus, "focus-out")
-	c.advance(5 * time.Second)
+	fakeClock.advance(5 * time.Second)
 	if l.Advance() {
 		t.Error("pausado não anda")
 	}
@@ -74,7 +74,7 @@ func TestFocusPauseAndCountdown(t *testing.T) {
 	if got := l.Countdown(); got != 3 {
 		t.Errorf("contagem %d, quero 3", got)
 	}
-	c.advance(1500 * time.Millisecond)
+	fakeClock.advance(1500 * time.Millisecond)
 	if got := l.Countdown(); got != 2 {
 		t.Errorf("contagem %d, quero 2", got)
 	}
@@ -84,19 +84,19 @@ func TestFocusPauseAndCountdown(t *testing.T) {
 	if l.Advance() {
 		t.Error("contando não anda")
 	}
-	c.advance(1500 * time.Millisecond)
+	fakeClock.advance(1500 * time.Millisecond)
 	if l.Advance() {
 		t.Error("o fim da contagem não é um tick")
 	}
 	wantState(t, l, Running, NoReason, "fim da contagem")
-	c.advance(tick)
+	fakeClock.advance(tick)
 	if !l.Advance() {
 		t.Error("não andou depois da contagem")
 	}
 }
 
 func TestUserPauseSurvivesFocus(t *testing.T) {
-	l, c := newLoop()
+	l, fakeClock := newLoop()
 	l.Handle(input.PauseToggle)
 	wantState(t, l, Paused, User, "p")
 	l.Handle(input.FocusOut)
@@ -105,7 +105,7 @@ func TestUserPauseSurvivesFocus(t *testing.T) {
 	l.Handle(input.PauseToggle)
 	wantState(t, l, Resuming, NoReason, "p de novo")
 
-	finishCountdown(l, c)
+	finishCountdown(l, fakeClock)
 	l.Handle(input.FocusOut)
 	l.Handle(input.Pause)
 	wantState(t, l, Paused, User, "P promove a pausa")
@@ -132,11 +132,11 @@ func TestSmallOnlyLeavesWithSmall(t *testing.T) {
 }
 
 func TestTimeout(t *testing.T) {
-	l, c := newLoop()
+	l, fakeClock := newLoop()
 	if got := l.Timeout(); got != tick {
 		t.Errorf("rodando: %v, quero %v", got, tick)
 	}
-	c.advance(time.Second)
+	fakeClock.advance(time.Second)
 	if got := l.Timeout(); got != 0 {
 		t.Errorf("tick vencido: %v, quero 0", got)
 	}
@@ -151,8 +151,8 @@ func TestTimeout(t *testing.T) {
 }
 
 func TestNoCountdown(t *testing.T) {
-	c := &clock{t: time.Unix(100, 0)}
-	l := New(tick, 0, c.now)
+	fakeClock := &clock{t: time.Unix(100, 0)}
+	l := New(tick, 0, fakeClock.now)
 	l.Pause(User)
 	l.Resume(AnyReason)
 	l.Advance()
@@ -160,11 +160,11 @@ func TestNoCountdown(t *testing.T) {
 }
 
 func TestSetTick(t *testing.T) {
-	l, c := newLoop()
+	l, fakeClock := newLoop()
 	l.SetTick(tick / 2)
-	c.advance(tick)
+	fakeClock.advance(tick)
 	l.Advance() // o tick já marcado
-	c.advance(tick / 2)
+	fakeClock.advance(tick / 2)
 	if !l.Advance() {
 		t.Error("o novo intervalo não valeu")
 	}

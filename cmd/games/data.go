@@ -14,6 +14,9 @@ const scoresShown = 10
 
 // scores é o `games scores [jogo]`: o top 10 de cada jogo, ou de um só.
 func (a *app) scores(args []string) int {
+	if len(args) > 1 {
+		return a.fail(2, "uso: games scores [jogo]")
+	}
 	var names []string
 	if len(args) == 1 {
 		if _, ok := a.games.find(args[0]); !ok {
@@ -35,6 +38,16 @@ func (a *app) scores(args []string) int {
 		a.out("nenhuma partida registrada\n")
 		return 0
 	}
+	report, err := scoresReport(store, names)
+	if err != nil {
+		return a.fail(1, "%v", err)
+	}
+	a.out(report)
+	return 0
+}
+
+// scoresReport é o texto do `games scores`: um bloco por jogo.
+func scoresReport(store *score.Store, names []string) (string, error) {
 	var out strings.Builder
 	for i, name := range names {
 		if i > 0 {
@@ -43,53 +56,53 @@ func (a *app) scores(args []string) int {
 		out.WriteString(name + "\n")
 		top, err := store.Top(name, scoresShown)
 		if err != nil {
-			return a.fail(1, "%v", err)
+			return "", err
 		}
 		if len(top) == 0 {
 			out.WriteString("  nenhuma partida registrada\n")
 		}
-		for rank, e := range top {
+		for rank, entry := range top {
 			fmt.Fprintf(&out, "  %2d. %6d  %s  %dm%02ds%s\n",
-				rank+1, e.Score, score.LocalTime(e.PlayedAt), e.DurationS/60, e.DurationS%60, metaSuffix(e.Meta))
+				rank+1, entry.Score, score.LocalTime(entry.PlayedAt), entry.DurationS/60, entry.DurationS%60, metaSuffix(entry.Meta))
 		}
 	}
-	a.out(out.String())
-	return 0
+	return out.String(), nil
 }
 
 // metaSuffix é o que a partida guardou em meta e cabe no fim da linha do `games
 // scores`: modo, precisão (acc), ppm bruto (raw) e palavras certas do total. O
 // que o jogo não grava fica de fora.
 func metaSuffix(meta string) string {
-	var m struct {
+	var details struct {
 		Mode       string `json:"mode"`
 		Acc        int    `json:"acc"`
 		Raw        int    `json:"raw"`
 		WordsOK    int    `json:"words_ok"`
 		WordsWrong int    `json:"words_wrong"`
 	}
-	if meta == "" || json.Unmarshal([]byte(meta), &m) != nil {
+	if meta == "" || json.Unmarshal([]byte(meta), &details) != nil {
 		return ""
 	}
 	var out strings.Builder
-	if m.Mode != "" {
-		out.WriteString("  " + controlChars.ReplaceAllString(m.Mode, " "))
+	if details.Mode != "" {
+		out.WriteString("  " + controlChars.ReplaceAllString(details.Mode, " "))
 	}
-	if m.Acc > 0 {
-		fmt.Fprintf(&out, "  %d%%", m.Acc)
+	if details.Acc > 0 {
+		fmt.Fprintf(&out, "  %d%%", details.Acc)
 	}
-	if m.Raw > 0 {
-		fmt.Fprintf(&out, "  bruto %d", m.Raw)
+	if details.Raw > 0 {
+		fmt.Fprintf(&out, "  bruto %d", details.Raw)
 	}
-	if total := m.WordsOK + m.WordsWrong; total > 0 {
-		fmt.Fprintf(&out, "  %d/%d palavras", m.WordsOK, total)
+	if total := details.WordsOK + details.WordsWrong; total > 0 {
+		fmt.Fprintf(&out, "  %d/%d palavras", details.WordsOK, total)
 	}
 	return out.String()
 }
 
 // backup é o `games backup [arquivo]`.
 func (a *app) backup(args []string) int {
-	if len(args) > 1 || len(args) == 1 && strings.HasPrefix(args[0], "-") {
+	isOption := len(args) == 1 && strings.HasPrefix(args[0], "-")
+	if len(args) > 1 || isOption {
 		return a.fail(2, "uso: games backup [arquivo]")
 	}
 	opts := backup.Options{Conf: config.Dir()}

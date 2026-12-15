@@ -23,51 +23,66 @@ type Session interface {
 // do relógio ou o cancelamento, trata tudo o que já chegou, anda o relógio e
 // desenha de novo. translate diz que evento do jogo é o do tcell. Devolve true se
 // a tela fechou (EOF).
-func Run(ctx context.Context, screen tcell.Screen, s Session, translate func(tcell.Event) (input.Event, bool)) (gone bool) {
-	draw := func() {
-		s.Draw()
-		screen.Show()
-	}
-	// handle passa um evento à sessão; quit para sair, e closed se foi porque a
-	// tela fechou.
-	handle := func(ev tcell.Event) (quit, closed bool) {
-		if _, ok := ev.(*tcell.EventResize); ok {
-			screen.Sync()
-			s.Resize()
-			return false, false
-		}
-		translated, ok := translate(ev)
-		if !ok {
-			return false, false
-		}
-		return s.HandleEvent(translated), translated.Kind == input.EOF
-	}
-	draw()
-	timer := time.NewTimer(s.Timeout())
+func Run(ctx context.Context, screen tcell.Screen, session Session, translate func(tcell.Event) (input.Event, bool)) (gone bool) {
+	run := runner{screen: screen, session: session, translate: translate}
+	run.draw()
+	timer := time.NewTimer(session.Timeout())
 	defer timer.Stop()
 	events := screen.EventQ()
 	for {
 		select {
 		case <-ctx.Done():
 			return false
-		case ev := <-events:
-			if quit, closed := handle(ev); quit {
+		case event := <-events:
+			if quit, closed := run.handleQueued(event, events); quit {
 				return closed
-			}
-			for pending := true; pending; {
-				select {
-				case ev := <-events:
-					if quit, closed := handle(ev); quit {
-						return closed
-					}
-				default:
-					pending = false
-				}
 			}
 		case <-timer.C:
 		}
-		s.Update()
-		draw()
-		timer.Reset(s.Timeout())
+		session.Update()
+		run.draw()
+		timer.Reset(session.Timeout())
+	}
+}
+
+// runner junta o que o laço precisa para desenhar e tratar eventos.
+type runner struct {
+	screen    tcell.Screen
+	session   Session
+	translate func(tcell.Event) (input.Event, bool)
+}
+
+func (r runner) draw() {
+	r.session.Draw()
+	r.screen.Show()
+}
+
+// handle passa um evento à sessão; quit para sair, e closed se foi porque a tela
+// fechou.
+func (r runner) handle(event tcell.Event) (quit, closed bool) {
+	if _, ok := event.(*tcell.EventResize); ok {
+		r.screen.Sync()
+		r.session.Resize()
+		return false, false
+	}
+	translated, ok := r.translate(event)
+	if !ok {
+		return false, false
+	}
+	return r.session.HandleEvent(translated), translated.Kind == input.EOF
+}
+
+// handleQueued trata first e tudo o que já chegou depois dele, até um pedir para
+// sair.
+func (r runner) handleQueued(first tcell.Event, events <-chan tcell.Event) (quit, closed bool) {
+	for event := first; ; {
+		if quit, closed := r.handle(event); quit {
+			return true, closed
+		}
+		select {
+		case event = <-events:
+		default:
+			return false, false
+		}
 	}
 }

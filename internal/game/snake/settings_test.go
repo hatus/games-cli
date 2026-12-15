@@ -85,15 +85,15 @@ func TestSettingsCrossLimits(t *testing.T) {
 }
 
 func TestSettingsLabelsFitSmallestTerminal(t *testing.T) {
-	f := newFixture(t, options{cols: 22, rows: 12})
-	f.send(input.Settings)
-	for range f.session.dialog.Rows {
-		if text := f.screenText(); strings.Contains(text, "▸") == false {
+	fixture := newFixture(t, options{cols: 22, rows: 12})
+	fixture.send(input.Settings)
+	for range fixture.session.dialog.Rows {
+		if text := fixture.screenText(); strings.Contains(text, "▸") == false {
 			t.Fatalf("cursor fora da vista:\n%s", text)
 		} else if line := selectedLine(text); strings.Contains(line, "…") {
 			t.Errorf("rótulo cortado: %q", line)
 		}
-		f.send(input.Down)
+		fixture.send(input.Down)
 	}
 }
 

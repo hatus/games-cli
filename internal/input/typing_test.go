@@ -9,7 +9,7 @@ import (
 func TestTyping(t *testing.T) {
 	key := func(k tcell.Key, str string, mod tcell.ModMask) tcell.Event { return tcell.NewEventKey(k, str, mod) }
 	char := func(str string) tcell.Event { return key(tcell.KeyRune, str, tcell.ModNone) }
-	typed := func(r rune) Event { return Event{Kind: Char, Rune: r} }
+	typed := func(letter rune) Event { return Event{Kind: Char, Rune: letter} }
 	for _, tc := range []struct {
 		name string
 		in   tcell.Event
