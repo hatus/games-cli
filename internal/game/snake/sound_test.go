@@ -76,11 +76,11 @@ func TestSoundFiles(t *testing.T) {
 		close(p.release)
 		return p, nil
 	})
-	for _, cue := range []Cue{CueAte, CueWon, CueDied} {
+	for _, cue := range []Cue{CueAte, CueWon, CueDied, CueLevelUp, CueRecord} {
 		testRig.sound.Play(cue)
 	}
 	testRig.sound.Finish(time.Second)
-	want := []string{popSound, popSound, bassoSound}
+	want := []string{popSound, popSound, bassoSound, glassSound, heroSound}
 	for i := range want {
 		check(t, testRig.files[i], want[i], "arquivo de som")
 	}

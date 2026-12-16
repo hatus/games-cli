@@ -134,8 +134,9 @@ A cada 10 frutas a cobrinha sobe de nível: anda um passo por segundo mais rápi
 subindo. Tudo ajustável em `snake.yaml` (`levels.fruits`, `levels.speed_step`,
 `speed.start`, `speed.max`).
 
-Ao comer uma fruta ou perder, o jogo reproduz um som do sistema no macOS e usa
-o alerta do terminal em outros sistemas.
+No macOS, o jogo reproduz um som do sistema ao comer uma fruta, ao subir de
+nível, ao bater o recorde e ao perder; a fruta que muda o nível e a partida
+recorde tocam só o som próprio. Em outros sistemas, usa o alerta do terminal.
 
 > [!TIP]
 > Para silenciar, defina `sound: false` em `snake.yaml`, ou desmarque o som no

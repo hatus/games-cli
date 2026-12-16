@@ -26,7 +26,7 @@ var settingRows = []ui.SettingRow{
 	{Key: boardWidthKey, Label: "Largura", Hint: "Largura do tabuleiro, em células.", Kind: ui.RangeKind, Min: MinWidth, Max: maxBoardSide},
 	{Key: boardHeightKey, Label: "Altura", Hint: "Altura do tabuleiro, em células.", Kind: ui.RangeKind, Min: MinHeight, Max: maxBoardSide},
 	{Key: wrapWallsKey, Label: "Atravessa parede", Short: "Atravessa", Hint: "Sai de um lado e volta do outro."},
-	{Key: soundKey, Label: "Som", Hint: "Ao comer e ao perder; vale na hora."},
+	{Key: soundKey, Label: "Som", Hint: "Fruta, nível e fim; vale na hora."},
 	{Key: speedStartKey, Label: "Velocidade inicial", Short: "Vel. ini", Hint: "Passos por segundo no começo."},
 	{Key: speedMaxKey, Label: "Velocidade máxima", Short: "Vel. máx", Hint: "Teto de passos por segundo."},
 }

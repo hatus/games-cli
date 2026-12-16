@@ -15,12 +15,16 @@ const (
 	CueAte Cue = iota
 	CueWon
 	CueDied
+	CueLevelUp // no lugar do CueAte, na fruta que muda o nível
+	CueRecord  // no lugar do som de fim, quando a partida bate o recorde
 )
 
 const (
 	afplayPath  = "/usr/bin/afplay"
 	popSound    = "/System/Library/Sounds/Pop.aiff"
 	bassoSound  = "/System/Library/Sounds/Basso.aiff"
+	glassSound  = "/System/Library/Sounds/Glass.aiff"
+	heroSound   = "/System/Library/Sounds/Hero.aiff"
 	soundFailed = "não foi possível reproduzir o som do jogo"
 )
 
@@ -84,11 +88,7 @@ func (s *Sound) Play(cue Cue) {
 	}
 	s.reap()
 	if s.start != nil {
-		file := popSound
-		if cue == CueDied {
-			file = bassoSound
-		}
-		if player, err := s.start(file); err == nil {
+		if player, err := s.start(cueFile(cue)); err == nil {
 			playing := &job{process: player, done: make(chan struct{})}
 			go func() {
 				playing.err = player.Wait()
@@ -99,6 +99,20 @@ func (s *Sound) Play(cue Cue) {
 		}
 	}
 	s.beep()
+}
+
+// cueFile é o som do sistema de cada momento.
+func cueFile(cue Cue) string {
+	switch cue {
+	case CueDied:
+		return bassoSound
+	case CueLevelUp:
+		return glassSound
+	case CueRecord:
+		return heroSound
+	default: // CueAte e CueWon
+		return popSound
+	}
 }
 
 // reap recolhe os sons que já terminaram, sem esperar pelos outros.

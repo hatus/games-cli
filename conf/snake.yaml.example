@@ -14,7 +14,7 @@ auto_width:
 # true: a cobrinha atravessa a parede e sai do outro lado; false: bater mata.
 wrap_walls: false
 
-# Reproduz um som ao comer uma fruta ou perder.
+# Reproduz um som ao comer uma fruta, subir de nível, bater o recorde ou perder.
 sound: true
 
 speed:

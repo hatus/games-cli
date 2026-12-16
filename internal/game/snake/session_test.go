@@ -389,6 +389,62 @@ func TestSoundOnEatAndDeath(t *testing.T) {
 	check(t, fixture.session.game.Score(), 1, "pontos")
 }
 
+// eatOnce põe a cobrinha ao lado da fruta e anda um passo.
+func (f *fixture) eatOnce() {
+	fruit, _ := f.session.game.Fruit()
+	f.session.game.body = []Point{{fruit.X + 1, fruit.Y}, {fruit.X + 2, fruit.Y}, {fruit.X + 3, fruit.Y}}
+	f.session.game.dir = Left
+	f.tick()
+}
+
+// die põe a cobrinha virada para a parede e anda um passo.
+func (f *fixture) die() {
+	f.session.game.body = []Point{{0, 0}, {1, 0}, {2, 0}}
+	f.session.game.dir = Left
+	f.tick()
+}
+
+func TestSoundCueByMoment(t *testing.T) {
+	for _, testCase := range []struct {
+		name  string
+		setup func(*fixture)
+		play  func(*fixture)
+		want  string
+	}{
+		{"fruta comum", func(*fixture) {}, (*fixture).eatOnce, popSound},
+		{"fruta que muda o nível", func(f *fixture) { f.session.game.fruits = 9 }, (*fixture).eatOnce, glassSound},
+		{"fim batendo o recorde", func(f *fixture) {
+			f.session.best, f.session.hasBest = 4, true
+			f.scored(5)
+		}, (*fixture).die, heroSound},
+		{"fim sem bater o recorde", func(f *fixture) {
+			f.session.best, f.session.hasBest = 5, true
+			f.scored(5)
+		}, (*fixture).die, bassoSound},
+		{"fim com o recorde incerto", func(f *fixture) {
+			f.session.isBestUnknown = true
+			f.scored(5)
+		}, (*fixture).die, bassoSound},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newFixture(t, options{config: func(cfg config.Values) {
+				cfg[soundKey] = true
+				cfg[wrapWallsKey] = false
+			}})
+			var files []string
+			fixture.session.sound.start = func(file string) (process, error) {
+				files = append(files, file)
+				player := newFakeProcess(nil)
+				close(player.release)
+				return player, nil
+			}
+			testCase.setup(fixture)
+			testCase.play(fixture)
+			check(t, strings.Join(files, " "), testCase.want, "sons tocados")
+		})
+	}
+}
+
 func TestPlayedTimeIsRoundedToSeconds(t *testing.T) {
 	fixture := newFixture(t, options{})
 	fixture.session.played = 94*time.Second + 600*time.Millisecond

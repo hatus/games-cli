@@ -241,18 +241,35 @@ func (s *Session) step() {
 		return
 	}
 	s.played += s.tick
+	levelBefore := s.game.Level()
 	result := s.game.Step()
 	switch result {
 	case Ate:
-		s.sound.Play(CueAte)
+		s.sound.Play(s.eatCue(levelBefore))
 		s.setTick()
-	case Won:
-		s.sound.Play(CueWon)
-	case Died:
-		s.sound.Play(CueDied)
-	}
-	if result == Died || result == Won {
-		s.finish(result)
+	case Died, Won:
+		s.finish(result) // antes do som: é o finish que sabe se bateu o recorde
+		s.sound.Play(s.endCue(result))
 		s.loop.Pause(loop.User) // para o tick; o fim de jogo tem as próprias teclas
+	}
+}
+
+// eatCue é o som da fruta comida: a que muda o nível só toca o de nível.
+func (s *Session) eatCue(levelBefore int) Cue {
+	if s.game.Level() > levelBefore {
+		return CueLevelUp
+	}
+	return CueAte
+}
+
+// endCue é o som do fim de jogo: o recorde vale mais que a vitória e a derrota.
+func (s *Session) endCue(result Result) Cue {
+	switch {
+	case s.over.NewBest:
+		return CueRecord
+	case result == Won:
+		return CueWon
+	default:
+		return CueDied
 	}
 }
