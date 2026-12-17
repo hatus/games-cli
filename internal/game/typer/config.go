@@ -33,6 +33,7 @@ const (
 	modeKey     = "mode"
 	timeKey     = "time"
 	wordsKey    = "words"
+	soundKey    = "sound"
 )
 
 // optionField é a opção que a tela inicial troca com as setas.
@@ -52,6 +53,7 @@ func Schema() []config.Field {
 		{Key: modeKey, Kind: config.String, Default: modeTime, Match: modePattern},
 		{Key: timeKey, Kind: config.Int, Default: 30, Min: 5, Max: 300},
 		{Key: wordsKey, Kind: config.Int, Default: 25, Min: 5, Max: 500},
+		{Key: soundKey, Kind: config.Bool, Default: true},
 	}
 }
 

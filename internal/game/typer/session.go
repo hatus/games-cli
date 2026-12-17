@@ -10,6 +10,7 @@ import (
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/score"
+	"github.com/hatus/games-cli/internal/sound"
 	"github.com/hatus/games-cli/internal/ui"
 )
 
@@ -34,6 +35,7 @@ const (
 type deps struct {
 	now  func() time.Time
 	rand func(bound int) int
+	beep func()
 }
 
 // Session é o typer de ponta a ponta: as opções, o teste, o resultado e a
@@ -47,6 +49,7 @@ type Session struct {
 	warn   func(string)
 	now    func() time.Time
 	rand   func(bound int) int
+	sound  *sound.Player
 
 	choice        choice
 	option        optionField // a opção que ↑↓ trocam
@@ -82,13 +85,21 @@ func newSession(canvas canvas.Canvas, env game.Env, dependencies deps) *Session 
 	if session.rand == nil {
 		session.rand = rand.IntN
 	}
+	session.sound = sound.New(sound.Options{
+		Enabled: env.Config.Bool(soundKey), Dir: env.SoundDir, Beep: dependencies.beep, Warn: session.warn,
+	})
 	session.reset()
 	session.loadBest()
 	return session
 }
 
-// Close salva a escolha, se a pessoa a mudou.
+// Close salva a escolha, se a pessoa a mudou, e espera o som terminar.
 func (s *Session) Close() {
+	s.saveChoice()
+	s.sound.Finish(2 * time.Second)
+}
+
+func (s *Session) saveChoice() {
 	changes := s.choice.changes(s.cfg)
 	if len(changes) == 0 || s.save == nil {
 		return
@@ -275,6 +286,15 @@ func (s *Session) finish(elapsed time.Duration) {
 		result.NewBest = s.saveRecord(result, seconds)
 	}
 	s.result = result
+	s.sound.Play(endEffect(result))
+}
+
+// endEffect é o som do fim do teste: o recorde vale mais que o fim.
+func endEffect(result ui.TypingResult) sound.Effect {
+	if result.NewBest {
+		return sound.Record
+	}
+	return sound.Finished
 }
 
 // saveRecord grava o resultado e diz se é o novo recorde do modo.

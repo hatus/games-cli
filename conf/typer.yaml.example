@@ -14,3 +14,6 @@ time: 30
 
 # Quantidade de palavras no modo words (5 a 500). Na tela: 10, 25 ou 50.
 words: 25
+
+# Som no fim do teste e no novo recorde.
+sound: true

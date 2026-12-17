@@ -27,6 +27,7 @@ type fixture struct {
 	store    *score.Store
 	saved    []config.Values
 	saveErr  error
+	bells    int
 	warnings []string
 	now      time.Time
 }
@@ -54,7 +55,11 @@ func newFixture(t *testing.T, cols, rows int, configure ...func(config.Values)) 
 			fixture.saved = append(fixture.saved, changes)
 			return fixture.saveErr
 		},
-	}, deps{now: func() time.Time { return fixture.now }, rand: first})
+	}, deps{
+		now:  func() time.Time { return fixture.now },
+		rand: first,
+		beep: func() { fixture.bells++ },
+	})
 	return fixture
 }
 

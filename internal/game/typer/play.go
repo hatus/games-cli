@@ -25,7 +25,12 @@ func Definition() game.Game {
 
 // play joga até a pessoa sair; true se a tela fechou (EOF).
 func play(ctx context.Context, screen tcell.Screen, env game.Env) (gone bool) {
-	session := newSession(canvas.New(screen), env, deps{now: time.Now})
+	session := newSession(canvas.New(screen), env, deps{
+		now: time.Now,
+		beep: func() {
+			_ = screen.Beep()
+		},
+	})
 	defer session.Close()
 	return game.Run(ctx, screen, session, input.Typing)
 }

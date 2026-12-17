@@ -194,6 +194,9 @@ No macOS quem toca é o `afplay`. No Linux, o primeiro instalado entre `pw-play`
 (PipeWire), `paplay` (PulseAudio) e `aplay` (ALSA). Sem player, sem o arquivo ou se o
 player falhar, o jogo usa o alerta do terminal.
 
+O typer toca um som no fim do teste, ou outro quando o teste bate o recorde. Para
+silenciar, defina `sound: false` em `typer.yaml`.
+
 ---
 
 ## Typer
