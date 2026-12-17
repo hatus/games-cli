@@ -12,6 +12,8 @@ set -euo pipefail
 #      do próprio games-cli; qualquer outro arquivo ali nunca é sobrescrito.
 #   3. Copia cada conf/*.yaml.example do release para o diretório da config,
 #      só se o arquivo ainda não existir.
+#   4. Copia os sons dos jogos (sounds/*.wav) para o diretório de dados,
+#      sempre por cima.
 #
 # Ambiente:
 #   GAMES_CLI_VERSION   versão a instalar, sem o "v" (padrão: a mais recente)
@@ -19,6 +21,9 @@ set -euo pipefail
 #                       nos testes com file://
 #   GAMES_CLI_CONF      diretório da config (padrão: $XDG_CONFIG_HOME/games-cli,
 #                       ou ~/.config/games-cli)
+#   GAMES_CLI_SOUNDS    diretório dos sons (padrão:
+#                       $XDG_DATA_HOME/games-cli/sounds, ou
+#                       ~/.local/share/games-cli/sounds)
 #   HOME                destino da instalação
 # Saída: 0 ok; 1 se algo falhou ou se o destino é um arquivo alheio.
 # Compatível com o bash 3.2 do macOS. O corpo fica em main(), chamada na última
@@ -171,6 +176,25 @@ seed_conf() {
   done
 }
 
+# install_sounds <dir do release extraído>: copia os sons dos jogos, sempre por
+# cima: são da versão instalada, não são config.
+install_sounds() {
+  local from="$1/sounds" dir file dest
+  if [[ ! -d "$from" ]]; then
+    ok "release sem sons: os jogos usam o que já houver ou o sino do terminal"
+    return 0
+  fi
+  dir="${GAMES_CLI_SOUNDS:-${XDG_DATA_HOME:-$HOME/.local/share}/games-cli/sounds}"
+  mkdir -p "$dir"
+  for file in "$from"/*.wav; do
+    [[ -e "$file" ]] || continue
+    dest="$dir/${file##*/}"
+    rm -f "$dest" # um symlink é trocado, sem escrever no arquivo apontado
+    cp "$file" "$dest"
+  done
+  ok "sons instalados em $dir"
+}
+
 main() {
   command -v curl >/dev/null 2>&1 || die "preciso do curl"
   tmp="$(mktemp -d)"
@@ -184,6 +208,7 @@ main() {
     status=1
   fi
   seed_conf "$tmp/out"
+  install_sounds "$tmp/out"
   exit "$status"
 }
 

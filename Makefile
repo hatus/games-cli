@@ -6,7 +6,7 @@ DEV := .dev
 DEMO := $(DEV)/demo
 
 .DEFAULT_GOAL := help
-.PHONY: help dev test lint gif
+.PHONY: help dev test lint sounds gif
 
 help: ## lista os comandos
 	@grep -E '^[a-z-]+:.*## ' Makefile | awk -F':.*## ' '{printf "  %-6s %s\n", $$1, $$2}'
@@ -16,7 +16,7 @@ dev: ## abre o menu sem instalar; ARGS=snake abre um jogo direto
 	@for f in conf/*.yaml.example; do \
 		d=$(DEV)/$$(basename $$f .example); test -f $$d || cp $$f $$d; \
 	done
-	GAMES_CLI_CONF=$(DEV) GAMES_CLI_DB=$(DEV)/scores.db go run ./cmd/games $(ARGS)
+	GAMES_CLI_CONF=$(DEV) GAMES_CLI_DB=$(DEV)/scores.db GAMES_CLI_SOUNDS=sounds go run ./cmd/games $(ARGS)
 
 test: ## testes com -race
 	go test -race ./...
@@ -24,6 +24,9 @@ test: ## testes com -race
 lint: ## go vet e golangci-lint
 	go vet ./...
 	golangci-lint run
+
+sounds: ## regera os .wav de sounds/ (scripts/sounds)
+	go run ./scripts/sounds sounds
 
 gif: ## regrava os GIFs e os prints do README (precisa de vhs e python3)
 	@command -v vhs >/dev/null || { echo "falta o vhs: brew install vhs" >&2; exit 1; }

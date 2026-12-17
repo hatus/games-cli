@@ -34,6 +34,8 @@ release() {
   mkdir -p "$stage/conf" "$dir/latest/download" "$dir/download/v$version"
   (cd "$repo" && go build -ldflags "-X main.version=$version" -o "$stage/games" ./cmd/games) || exit 1
   cp "$repo"/conf/*.yaml.example "$stage/conf/"
+  mkdir -p "$stage/sounds"
+  cp "$repo"/sounds/*.wav "$stage/sounds/"
   cp "$repo/LICENSE" "$repo/README.md" "$stage/"
   tar -czf "$dir/latest/download/$archive" -C "$stage" .
   {
@@ -49,6 +51,7 @@ inst() {
   local rel=$1
   shift
   env -u GAMES_CLI_CONF -u XDG_CONFIG_HOME -u GAMES_CLI_VERSION \
+    -u GAMES_CLI_SOUNDS -u XDG_DATA_HOME \
     HOME="$work/home" GAMES_CLI_BASE_URL="file://$rel" "$@" \
     bash "$repo/install.sh" >"$work/out" 2>"$work/err"
   rc=$?
@@ -61,6 +64,7 @@ newhome() {
 
 bin="$work/home/.local/bin/games"
 conf="$work/home/.config/games-cli"
+sounds="$work/home/.local/share/games-cli/sounds"
 
 release "$work/rel1" 0.0.1
 release "$work/rel2" 0.0.2
@@ -74,6 +78,8 @@ check "instalação limpa: cria games.yaml" test -f "$conf/games.yaml"
 check "instalação limpa: cria snake.yaml" test -f "$conf/snake.yaml"
 check "instalação limpa: não deixa arquivo temporário" test "$(find "$work/home/.local/bin" -type f | wc -l)" -eq 1
 
+check "instalação limpa: instala os sons" cmp -s "$repo/sounds/eat.wav" "$sounds/eat.wav"
+
 # 2. repetição não muda nada
 inst "$work/rel1"
 check "repetição: rc 0" test "$rc" -eq 0
@@ -81,10 +87,16 @@ check "repetição: mantém a config" grep -q "mantido" "$work/out"
 
 # 3. atualização mantém a config editada
 echo "# minha" >>"$conf/snake.yaml"
+echo "velho" >"$sounds/eat.wav"
+echo "meu" >"$work/meu.wav"
+ln -sf "$work/meu.wav" "$sounds/died.wav"
 inst "$work/rel2"
 check "atualização: rc 0" test "$rc" -eq 0
 check "atualização: versão nova" test "$("$bin" --version)" = "games 0.0.2"
 check "atualização: config editada preservada" grep -q "^# minha" "$conf/snake.yaml"
+check "atualização: sobrescreve os sons" cmp -s "$repo/sounds/eat.wav" "$sounds/eat.wav"
+check "atualização: troca o symlink de um som" test ! -L "$sounds/died.wav"
+check "atualização: alvo do symlink intacto" test "$(cat "$work/meu.wav")" = "meu"
 
 # 4. versão fixada usa download/v<versão>
 newhome
@@ -101,6 +113,14 @@ check "GAMES_CLI_CONF: cria a config lá" test -f "$work/conf-x/games.yaml"
 newhome
 inst "$work/rel1" XDG_CONFIG_HOME="$work/xdg"
 check "XDG_CONFIG_HOME: cria a config lá" test -f "$work/xdg/games-cli/games.yaml"
+
+# 5b. GAMES_CLI_SOUNDS e XDG_DATA_HOME mandam nos sons
+newhome
+inst "$work/rel1" XDG_DATA_HOME="$work/data"
+check "XDG_DATA_HOME: instala os sons lá" test -f "$work/data/games-cli/sounds/eat.wav"
+newhome
+inst "$work/rel1" GAMES_CLI_SOUNDS="$work/sons"
+check "GAMES_CLI_SOUNDS: instala os sons lá" test -f "$work/sons/eat.wav"
 
 # 6. symlink antigo é trocado, e o alvo dele fica intacto
 newhome

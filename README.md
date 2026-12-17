@@ -94,8 +94,8 @@ curl -fsSL <url do install.sh> | GAMES_CLI_VERSION=0.1.0 bash
 rm ~/.local/bin/games
 ```
 
-Config e recordes ficam em `~/.config/games-cli/` e `~/.local/share/games-cli/`;
-apague se quiser.
+Config fica em `~/.config/games-cli/`; recordes e sons, em
+`~/.local/share/games-cli/`. Apague se quiser.
 
 </details>
 
@@ -134,9 +134,9 @@ A cada 10 frutas a cobrinha sobe de nível: anda um passo por segundo mais rápi
 subindo. Tudo ajustável em `snake.yaml` (`levels.fruits`, `levels.speed_step`,
 `speed.start`, `speed.max`).
 
-No macOS, o jogo reproduz um som do sistema ao comer uma fruta, ao subir de
-nível, ao bater o recorde e ao perder; a fruta que muda o nível e a partida
-recorde tocam só o som próprio. Em outros sistemas, usa o alerta do terminal.
+O jogo toca um som ao comer uma fruta, ao subir de nível, ao bater o recorde e
+ao perder; a fruta que muda o nível e a partida recorde tocam só o som próprio.
+Veja [Sons](#sons).
 
 > [!TIP]
 > Para silenciar, defina `sound: false` em `snake.yaml`, ou desmarque o som no
@@ -181,6 +181,18 @@ no `snake.yaml`.
 Só o que você mudou é gravado no `snake.yaml`, e os comentários do arquivo ficam.
 O som vale na hora; o resto vale na próxima partida (`r` no fim de jogo, ou ao
 abrir o jogo de novo).
+
+---
+
+## Sons
+
+Os sons são do próprio games-cli e iguais no macOS e no Linux. O instalador os
+grava em `~/.local/share/games-cli/sounds/` (ou em `$XDG_DATA_HOME`); para usar
+outro diretório, defina `GAMES_CLI_SOUNDS` na instalação e no jogo.
+
+No macOS quem toca é o `afplay`. No Linux, o primeiro instalado entre `pw-play`
+(PipeWire), `paplay` (PulseAudio) e `aplay` (ALSA). Sem player, sem o arquivo ou se o
+player falhar, o jogo usa o alerta do terminal.
 
 ---
 
@@ -294,7 +306,8 @@ contagem de 3 segundos (no typer, o teste é cancelado). Para desligar, use `pau
 <details>
 <summary><b>Atualizar apaga minha config?</b></summary>
 
-Não. O instalador só cria os `.yaml` que ainda não existem.
+Não. O instalador só cria os `.yaml` que ainda não existem. Os sons, que não são
+config, são sobrescritos a cada instalação.
 
 </details>
 
@@ -309,12 +322,14 @@ make dev                         # menu sem instalar, com config e banco em .dev
 make dev ARGS=snake              # um jogo direto
 make lint                        # go vet e golangci-lint
 make test                        # go test -race
+make sounds                      # regera os .wav de sounds/
 make gif                         # regrava GIFs e prints do README (precisa de vhs e python3)
 bash scripts/test-install.sh     # testa o install.sh contra um release local
 ```
 
 Fora do `make dev`, aponte `GAMES_CLI_CONF` e `GAMES_CLI_DB` para caminhos
-temporários, para não mexer nos seus recordes.
+temporários, para não mexer nos seus recordes, e `GAMES_CLI_SOUNDS=sounds` para
+ouvir os sons do repositório.
 
 Convenções para agentes e contribuidores: [`AGENTS.md`](AGENTS.md).
 

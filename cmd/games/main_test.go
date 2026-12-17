@@ -41,6 +41,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("GAMES_CLI_DB", filepath.Join(dir, "scores.db"))
+	t.Setenv("GAMES_CLI_SOUNDS", filepath.Join(dir, "sounds")) // vazio: nada toca
 	t.Setenv("GAMES_CLI_CONF", filepath.Join(dir, "conf"))
 	testRig := &rig{t: t, dir: dir, out: &bytes.Buffer{}, err: &bytes.Buffer{}}
 	testRig.app = &app{

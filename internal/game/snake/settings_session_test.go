@@ -74,17 +74,21 @@ func TestSettingsApplyOnNextGame(t *testing.T) {
 func TestSettingsSoundAppliesNow(t *testing.T) {
 	fixture := newFixture(t, options{})
 	fixture.saving(nil)
+	recorded := &recordedSound{}
+	fixture.session.sound = recorded
 	fixture.edit("sound", input.PauseToggle)
-	check(t, fixture.session.sound.isEnabled, true, "ligado na hora")
+	check(t, recorded.isEnabled, true, "ligado na hora")
 }
 
 func TestSettingsSaveFailureKeepsDialog(t *testing.T) {
 	fixture := newFixture(t, options{})
 	fixture.saving(errors.New("disco cheio"))
+	recorded := &recordedSound{}
+	fixture.session.sound = recorded
 	fixture.edit("sound", input.PauseToggle)
 	check(t, fixture.session.modal, settingsModal, "segue aberto")
 	check(t, len(fixture.warnings), 1, "aviso guardado")
-	check(t, fixture.session.sound.isEnabled, false, "nada aplicado")
+	check(t, recorded.isEnabled, false, "nada aplicado")
 	if text := fixture.screenText(); !strings.Contains(text, "Não salvou: disco cheio.") {
 		t.Errorf("sem o erro:\n%s", text)
 	}

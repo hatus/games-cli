@@ -16,6 +16,8 @@ import (
 	"github.com/hatus/games-cli/internal/loop"
 	"github.com/hatus/games-cli/internal/score"
 	"github.com/hatus/games-cli/internal/screentest"
+	"github.com/hatus/games-cli/internal/sound"
+	"github.com/hatus/games-cli/internal/ui"
 )
 
 // fixture é uma partida numa tela simulada, com banco temporário e relógio manual.
@@ -380,7 +382,6 @@ func TestPauseKeyOnSmallBoardBecomesSmallPause(t *testing.T) {
 
 func TestSoundOnEatAndDeath(t *testing.T) {
 	fixture := newFixture(t, options{config: func(cfg config.Values) { cfg["sound"] = true }})
-	fixture.session.sound.start = nil // sem afplay: o sino
 	fruit, _ := fixture.session.game.Fruit()
 	fixture.session.game.body = []Point{{fruit.X + 1, fruit.Y}, {fruit.X + 2, fruit.Y}, {fruit.X + 3, fruit.Y}}
 	fixture.session.game.dir = Left
@@ -388,6 +389,16 @@ func TestSoundOnEatAndDeath(t *testing.T) {
 	check(t, fixture.bells, 1, "sinos ao comer")
 	check(t, fixture.session.game.Score(), 1, "pontos")
 }
+
+// recordedSound anota o que a sessão pediu ao som, sem tocar nada.
+type recordedSound struct {
+	effects   []string
+	isEnabled bool
+}
+
+func (r *recordedSound) Play(effect sound.Effect) { r.effects = append(r.effects, string(effect)) }
+func (r *recordedSound) SetEnabled(enabled bool)  { r.isEnabled = enabled }
+func (r *recordedSound) Finish(time.Duration)     {}
 
 // eatOnce põe a cobrinha ao lado da fruta e anda um passo.
 func (f *fixture) eatOnce() {
@@ -404,43 +415,45 @@ func (f *fixture) die() {
 	f.tick()
 }
 
-func TestSoundCueByMoment(t *testing.T) {
+// Encher o tabuleiro não se monta por teclas: o som da vitória é testado direto.
+func TestSoundOnWin(t *testing.T) {
+	fixture := newFixture(t, options{})
+	fixture.session.over = &ui.Result{}
+	check(t, fixture.session.endEffect(Won), sound.Eat, "som da vitória")
+}
+
+func TestSoundByMoment(t *testing.T) {
 	for _, testCase := range []struct {
 		name  string
 		setup func(*fixture)
 		play  func(*fixture)
-		want  string
+		want  sound.Effect
 	}{
-		{"fruta comum", func(*fixture) {}, (*fixture).eatOnce, popSound},
-		{"fruta que muda o nível", func(f *fixture) { f.session.game.fruits = 9 }, (*fixture).eatOnce, glassSound},
+		{"fruta comum", func(*fixture) {}, (*fixture).eatOnce, sound.Eat},
+		{"fruta que muda o nível", func(f *fixture) { f.session.game.fruits = 9 }, (*fixture).eatOnce, sound.LevelUp},
 		{"fim batendo o recorde", func(f *fixture) {
 			f.session.best, f.session.hasBest = 4, true
 			f.scored(5)
-		}, (*fixture).die, heroSound},
+		}, (*fixture).die, sound.Record},
 		{"fim sem bater o recorde", func(f *fixture) {
 			f.session.best, f.session.hasBest = 5, true
 			f.scored(5)
-		}, (*fixture).die, bassoSound},
+		}, (*fixture).die, sound.Died},
 		{"fim com o recorde incerto", func(f *fixture) {
 			f.session.isBestUnknown = true
 			f.scored(5)
-		}, (*fixture).die, bassoSound},
+		}, (*fixture).die, sound.Died},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			fixture := newFixture(t, options{config: func(cfg config.Values) {
 				cfg[soundKey] = true
 				cfg[wrapWallsKey] = false
 			}})
-			var files []string
-			fixture.session.sound.start = func(file string) (process, error) {
-				files = append(files, file)
-				player := newFakeProcess(nil)
-				close(player.release)
-				return player, nil
-			}
+			recorded := &recordedSound{}
+			fixture.session.sound = recorded
 			testCase.setup(fixture)
 			testCase.play(fixture)
-			check(t, strings.Join(files, " "), testCase.want, "sons tocados")
+			check(t, strings.Join(recorded.effects, " "), string(testCase.want), "sons tocados")
 		})
 	}
 }

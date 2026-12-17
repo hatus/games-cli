@@ -20,6 +20,8 @@ type Env struct {
 	// Warn guarda um aviso para depois de fechar a tela: o terminal está em modo
 	// de jogo e o texto se perderia.
 	Warn func(string)
+	// SoundDir é onde estão os .wav; vazio: os jogos só tocam o sino.
+	SoundDir string
 }
 
 // Game é um jogo do registro. Name casa com ^[a-z0-9][a-z0-9-]*$, não pode ser

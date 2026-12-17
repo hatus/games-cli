@@ -11,6 +11,7 @@ import (
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/score"
+	"github.com/hatus/games-cli/internal/sound"
 	"github.com/hatus/games-cli/internal/ui"
 )
 
@@ -138,7 +139,7 @@ func (a *app) openStore() *score.Store {
 // playGame joga uma partida; true se a tela fechou no meio dela.
 func (a *app) playGame(selected game.Game, store *score.Store, screen tcell.Screen) (gone bool) {
 	return selected.Play(a.ctx, screen, game.Env{
-		Config: a.loadConfig(selected), Store: store, Warn: a.warn,
+		Config: a.loadConfig(selected), Store: store, Warn: a.warn, SoundDir: sound.Dir(),
 		SaveConfig: func(changes config.Values) error {
 			return config.Save(config.Dir(), selected.Name, selected.Schema, changes)
 		},

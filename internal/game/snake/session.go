@@ -9,6 +9,7 @@ import (
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/loop"
 	"github.com/hatus/games-cli/internal/score"
+	"github.com/hatus/games-cli/internal/sound"
 	"github.com/hatus/games-cli/internal/ui"
 )
 
@@ -26,6 +27,14 @@ type deps struct {
 	beep func()
 }
 
+// soundPlayer é o som da partida (*sound.Player); os testes trocam por um que só
+// anota.
+type soundPlayer interface {
+	Play(effect sound.Effect)
+	SetEnabled(enabled bool)
+	Finish(grace time.Duration)
+}
+
 // Session é uma partida de ponta a ponta: a cobrinha, as pausas, os modais, o
 // fim de jogo e a gravação dos pontos. Não toca no terminal além do canvas, e só
 // a goroutine do jogo a usa.
@@ -38,7 +47,7 @@ type Session struct {
 	store  *score.Store
 	warn   func(string)
 	rand   func(bound int) int
-	sound  *Sound
+	sound  soundPlayer
 	loop   *loop.Loop
 
 	game *Game
@@ -71,10 +80,12 @@ func newSession(canvas canvas.Canvas, env game.Env, dependencies deps) *Session 
 		store:      env.Store,
 		warn:       warn,
 		rand:       dependencies.rand,
-		sound:      newSound(cfg.Bool(soundKey), dependencies.beep, warn),
 		isFocused:  true,
 		isStarting: true,
 	}
+	session.sound = sound.New(sound.Options{
+		Enabled: cfg.Bool(soundKey), Dir: env.SoundDir, Beep: dependencies.beep, Warn: warn,
+	})
 	session.tick = tickFor(cfg.Int(speedStartKey))
 	countdown := time.Duration(cfg.Int(config.ResumeSecondsKey)) * time.Second
 	session.loop = loop.New(session.tick, countdown, dependencies.now)
@@ -245,31 +256,32 @@ func (s *Session) step() {
 	result := s.game.Step()
 	switch result {
 	case Ate:
-		s.sound.Play(s.eatCue(levelBefore))
+		s.sound.Play(s.eatEffect(levelBefore))
 		s.setTick()
 	case Died, Won:
 		s.finish(result) // antes do som: é o finish que sabe se bateu o recorde
-		s.sound.Play(s.endCue(result))
+		s.sound.Play(s.endEffect(result))
 		s.loop.Pause(loop.User) // para o tick; o fim de jogo tem as próprias teclas
 	}
 }
 
-// eatCue é o som da fruta comida: a que muda o nível só toca o de nível.
-func (s *Session) eatCue(levelBefore int) Cue {
+// eatEffect é o som da fruta comida: a que muda o nível só toca o de nível.
+func (s *Session) eatEffect(levelBefore int) sound.Effect {
 	if s.game.Level() > levelBefore {
-		return CueLevelUp
+		return sound.LevelUp
 	}
-	return CueAte
+	return sound.Eat
 }
 
-// endCue é o som do fim de jogo: o recorde vale mais que a vitória e a derrota.
-func (s *Session) endCue(result Result) Cue {
+// endEffect é o som do fim de jogo: o recorde vale mais que a vitória e a
+// derrota. A vitória toca o mesmo som da fruta.
+func (s *Session) endEffect(result Result) sound.Effect {
 	switch {
 	case s.over.NewBest:
-		return CueRecord
+		return sound.Record
 	case result == Won:
-		return CueWon
+		return sound.Eat
 	default:
-		return CueDied
+		return sound.Died
 	}
 }

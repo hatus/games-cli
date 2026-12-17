@@ -28,6 +28,7 @@ archives:
       - LICENSE
       - README.md
       - conf/*.yaml.example
+      - sounds/*.wav
 
 checksum:
   name_template: checksums.txt
