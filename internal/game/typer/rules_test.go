@@ -18,8 +18,8 @@ func text(words ...string) *test {
 }
 
 func (t *test) write(s string) {
-	for _, r := range s {
-		t.typeRune(r)
+	for _, letter := range s {
+		t.typeRune(letter)
 	}
 }
 
@@ -31,8 +31,8 @@ func check[T comparable](t *testing.T, got, want T, what string) {
 }
 
 func letters(tt *test) [4]int {
-	c, w, e, m := tt.letters()
-	return [4]int{c, w, e, m}
+	correct, wrong, extra, missed := tt.letters()
+	return [4]int{correct, wrong, extra, missed}
 }
 
 func TestSpace(t *testing.T) {

@@ -1,9 +1,7 @@
 package snake
 
 import (
-	"fmt"
 	"maps"
-	"strconv"
 
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/ui"
@@ -24,20 +22,14 @@ const (
 // quem joga. O ajuste fino (auto_width, levels) fica no snake.yaml. Tipo e limites
 // das chaves do schema vêm de Schema(); aqui só o texto.
 var settingRows = []ui.SettingRow{
-	{Key: "board", Label: "Tabuleiro", Hint: "auto segue a janela.", Kind: ui.ChoiceKind, Options: []string{boardAuto, boardFixed}},
+	{Key: boardKey, Label: "Tabuleiro", Hint: "auto segue a janela.", Kind: ui.ChoiceKind, Options: []string{boardAuto, boardFixed}},
 	{Key: boardWidthKey, Label: "Largura", Hint: "Largura do tabuleiro, em células.", Kind: ui.RangeKind, Min: MinWidth, Max: maxBoardSide},
 	{Key: boardHeightKey, Label: "Altura", Hint: "Altura do tabuleiro, em células.", Kind: ui.RangeKind, Min: MinHeight, Max: maxBoardSide},
-	{Key: "wrap_walls", Label: "Atravessa parede", Short: "Atravessa", Hint: "Sai de um lado e volta do outro."},
-	{Key: "sound", Label: "Som", Hint: "Ao comer e ao perder; vale na hora."},
-	{Key: "speed.start", Label: "Velocidade inicial", Short: "Vel. ini", Hint: "Passos por segundo no começo."},
-	{Key: "speed.max", Label: "Velocidade máxima", Short: "Vel. máx", Hint: "Teto de passos por segundo."},
+	{Key: wrapWallsKey, Label: "Atravessa parede", Short: "Atravessa", Hint: "Sai de um lado e volta do outro."},
+	{Key: soundKey, Label: "Som", Hint: "Fruta, nível e fim; vale na hora."},
+	{Key: speedStartKey, Label: "Velocidade inicial", Short: "Vel. ini", Hint: "Passos por segundo no começo."},
+	{Key: speedMaxKey, Label: "Velocidade máxima", Short: "Vel. máx", Hint: "Teto de passos por segundo."},
 }
-
-// a velocidade inicial não pode passar da máxima
-const (
-	speedStartKey = "speed.start"
-	speedMaxKey   = "speed.max"
-)
 
 // settingsDialog é o diálogo da cobrinha sobre o ui.Settings.
 type settingsDialog struct {
@@ -48,42 +40,42 @@ type settingsDialog struct {
 // newSettingsDialog abre o diálogo com cfg; width e height são o ponto de partida
 // do tabuleiro fixo quando cfg está em auto.
 func newSettingsDialog(cfg config.Values, width, height int) *settingsDialog {
-	d := &settingsDialog{}
-	d.Values = map[string]any{}
-	for _, f := range Schema() {
-		d.Values[f.Key] = cfg[f.Key]
+	dialog := &settingsDialog{}
+	dialog.Values = map[string]any{}
+	for _, field := range Schema() {
+		dialog.Values[field.Key] = cfg[field.Key]
 	}
 	mode := boardAuto
-	if m := fixedBoard.FindStringSubmatch(cfg.Text("board")); m != nil {
+	if fixedWidth, fixedHeight, isFixed := parseBoard(cfg.Text(boardKey)); isFixed {
 		mode = boardFixed
-		width, _ = strconv.Atoi(m[1]) // até 3 dígitos, pelo boardPattern
-		height, _ = strconv.Atoi(m[2])
+		width, height = fixedWidth, fixedHeight
 	}
-	d.Values["board"] = mode
-	d.Values[boardWidthKey] = min(max(width, MinWidth), maxBoardSide)
-	d.Values[boardHeightKey] = min(max(height, MinHeight), maxBoardSide)
-	d.OnChange = d.changed
-	d.showRows()
-	d.initial = d.config()
-	return d
+	dialog.Values[boardKey] = mode
+	dialog.Values[boardWidthKey] = min(max(width, MinWidth), maxBoardSide)
+	dialog.Values[boardHeightKey] = min(max(height, MinHeight), maxBoardSide)
+	dialog.OnChange = dialog.changed
+	dialog.showRows()
+	dialog.initial = dialog.config()
+	return dialog
 }
 
 // showRows monta as linhas do modo de tabuleiro atual.
 func (d *settingsDialog) showRows() {
 	fields := map[string]config.Field{}
-	for _, f := range Schema() {
-		fields[f.Key] = f
+	for _, field := range Schema() {
+		fields[field.Key] = field
 	}
-	auto := d.Values["board"] == boardAuto
+	auto := d.Values[boardKey] == boardAuto
 	d.Rows = d.Rows[:0]
 	for _, row := range settingRows {
-		if auto && (row.Key == boardWidthKey || row.Key == boardHeightKey) {
+		isSideRow := row.Key == boardWidthKey || row.Key == boardHeightKey
+		if auto && isSideRow {
 			continue
 		}
-		if f, ok := fields[row.Key]; ok && row.Kind != ui.ChoiceKind {
-			row.Min, row.Max = f.Min, f.Max
+		if field, ok := fields[row.Key]; ok && row.Kind != ui.ChoiceKind {
+			row.Min, row.Max = field.Min, field.Max
 			row.Kind = ui.RangeKind
-			if f.Kind == config.Bool {
+			if field.Kind == config.Bool {
 				row.Kind = ui.ToggleKind
 			}
 		}
@@ -94,6 +86,7 @@ func (d *settingsDialog) showRows() {
 // changed mantém mín ≤ máx, troca as linhas do tabuleiro e avisa quando a mudança
 // só vale na próxima partida.
 func (d *settingsDialog) changed(key string) {
+	// a velocidade inicial não pode passar da máxima
 	start, _ := d.Values[speedStartKey].(int)
 	top, _ := d.Values[speedMaxKey].(int)
 	if start > top {
@@ -104,12 +97,12 @@ func (d *settingsDialog) changed(key string) {
 			d.Values[speedStartKey] = top
 		}
 	}
-	if key == "board" {
+	if key == boardKey {
 		d.showRows()
 	}
 	d.Note = ""
 	changes := d.changes()
-	delete(changes, "sound")
+	delete(changes, soundKey)
 	if len(changes) > 0 {
 		d.Note = nextGameNote
 	}
@@ -118,11 +111,13 @@ func (d *settingsDialog) changed(key string) {
 // config é o que os valores mostrados gravariam.
 func (d *settingsDialog) config() config.Values {
 	out := config.Values{}
-	for _, f := range Schema() {
-		out[f.Key] = d.Values[f.Key]
+	for _, field := range Schema() {
+		out[field.Key] = d.Values[field.Key]
 	}
-	if d.Values["board"] == boardFixed {
-		out["board"] = fmt.Sprintf("%dx%d", d.Values[boardWidthKey], d.Values[boardHeightKey])
+	if d.Values[boardKey] == boardFixed {
+		width, _ := d.Values[boardWidthKey].(int) // sempre int: as linhas são de faixa
+		height, _ := d.Values[boardHeightKey].(int)
+		out[boardKey] = formatBoard(width, height)
 	}
 	return out
 }

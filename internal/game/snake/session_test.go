@@ -16,6 +16,8 @@ import (
 	"github.com/hatus/games-cli/internal/loop"
 	"github.com/hatus/games-cli/internal/score"
 	"github.com/hatus/games-cli/internal/screentest"
+	"github.com/hatus/games-cli/internal/sound"
+	"github.com/hatus/games-cli/internal/ui"
 )
 
 // fixture é uma partida numa tela simulada, com banco temporário e relógio manual.
@@ -44,8 +46,8 @@ func newFixture(t *testing.T, o options) *fixture {
 	if o.cols == 0 {
 		o.cols, o.rows = 80, 24
 	}
-	f := &fixture{t: t, now: time.Unix(1_700_000_000, 0)}
-	f.term, f.screen = screentest.New(t, o.cols, o.rows)
+	fixture := &fixture{t: t, now: time.Unix(1_700_000_000, 0)}
+	fixture.term, fixture.screen = screentest.New(t, o.cols, o.rows)
 	cfg, warnings := config.Load("", gameName, Schema())
 	check(t, len(warnings), 0, "avisos da config padrão")
 	cfg["sound"] = false
@@ -53,21 +55,21 @@ func newFixture(t *testing.T, o options) *fixture {
 	if o.config != nil {
 		o.config(cfg)
 	}
-	env := game.Env{Config: cfg, Warn: func(text string) { f.warnings = append(f.warnings, text) }}
+	env := game.Env{Config: cfg, Warn: func(text string) { fixture.warnings = append(fixture.warnings, text) }}
 	if !o.noStore {
 		store, err := score.Open(filepath.Join(t.TempDir(), "scores.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = store.Close() })
-		f.store, env.Store = store, store
+		fixture.store, env.Store = store, store
 	}
-	f.session = newSession(canvas.New(f.screen), env, deps{
-		now:  func() time.Time { return f.now },
+	fixture.session = newSession(canvas.New(fixture.screen), env, deps{
+		now:  func() time.Time { return fixture.now },
 		rand: first,
-		beep: func() { f.bells++ },
+		beep: func() { fixture.bells++ },
 	})
-	return f
+	return fixture
 }
 
 // send aplica eventos na ordem e devolve o que cada evento do teclado respondeu.
@@ -157,25 +159,25 @@ func TestLeaveConfirmation(t *testing.T) {
 		{"^C sai direto e grava", []any{input.Interrupt}, []bool{true}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t, options{})
-			f.scored(3)
-			quits := f.send(tc.events...)
+			fixture := newFixture(t, options{})
+			fixture.scored(3)
+			quits := fixture.send(tc.events...)
 			if len(quits) != len(tc.quits) {
 				t.Fatalf("%d respostas, esperava %d", len(quits), len(tc.quits))
 			}
 			for i := range quits {
 				check(t, quits[i], tc.quits[i], "sair no evento")
 			}
-			check(t, len(f.saved()), tc.saved, "partidas gravadas")
+			check(t, len(fixture.saved()), tc.saved, "partidas gravadas")
 		})
 	}
 }
 
 func TestLeaveRecordsAbandonedGame(t *testing.T) {
-	f := newFixture(t, options{})
-	f.scored(3)
-	f.send(input.Quit, input.Enter)
-	saved := f.saved()
+	fixture := newFixture(t, options{})
+	fixture.scored(3)
+	fixture.send(input.Quit, input.Enter)
+	saved := fixture.saved()
 	check(t, saved[0].Score, 3, "pontos gravados")
 	for _, want := range []string{`"abandoned":1`, `"scoring":2`, `"wrap":0`, `"level":1`, `"fruits":0`} {
 		if !strings.Contains(saved[0].Meta, want) {
@@ -185,26 +187,26 @@ func TestLeaveRecordsAbandonedGame(t *testing.T) {
 }
 
 func TestLeaveWithoutPointsRecordsNothing(t *testing.T) {
-	f := newFixture(t, options{})
-	check(t, f.send(input.Interrupt)[0], true, "^C sai")
-	check(t, len(f.saved()), 0, "partidas gravadas")
+	fixture := newFixture(t, options{})
+	check(t, fixture.send(input.Interrupt)[0], true, "^C sai")
+	check(t, len(fixture.saved()), 0, "partidas gravadas")
 }
 
 func TestLeaveWithoutStore(t *testing.T) {
-	f := newFixture(t, options{noStore: true})
-	f.scored(3)
-	check(t, f.send(input.Interrupt)[0], true, "^C sai")
-	check(t, len(f.warnings), 0, "avisos")
-	if !strings.Contains(f.screenText(), "Recordes indisponíveis") {
+	fixture := newFixture(t, options{noStore: true})
+	fixture.scored(3)
+	check(t, fixture.send(input.Interrupt)[0], true, "^C sai")
+	check(t, len(fixture.warnings), 0, "avisos")
+	if !strings.Contains(fixture.screenText(), "Recordes indisponíveis") {
 		t.Error("sem banco, o painel deveria avisar")
 	}
 }
 
 func TestEOFLeavesWithoutRecording(t *testing.T) {
-	f := newFixture(t, options{})
-	f.scored(3)
-	check(t, f.send(input.EOF)[0], true, "EOF sai")
-	check(t, len(f.saved()), 0, "partidas gravadas")
+	fixture := newFixture(t, options{})
+	fixture.scored(3)
+	check(t, fixture.send(input.EOF)[0], true, "EOF sai")
+	check(t, len(fixture.saved()), 0, "partidas gravadas")
 }
 
 func TestModalRestoresPreviousPause(t *testing.T) {
@@ -222,178 +224,258 @@ func TestModalRestoresPreviousPause(t *testing.T) {
 		{"p fecha a saída", []input.Kind{input.Quit, input.PauseToggle}, "resuming"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t, options{})
+			fixture := newFixture(t, options{})
 			for _, kind := range tc.events {
-				f.send(kind)
+				fixture.send(kind)
 			}
-			check(t, f.state(), tc.want, "estado")
+			check(t, fixture.state(), tc.want, "estado")
 		})
 	}
 }
 
 func TestPauseOnFocusOutCanBeDisabled(t *testing.T) {
-	f := newFixture(t, options{config: func(c config.Values) { c["pause_on_focus_out"] = false }})
-	f.send(input.FocusOut)
-	check(t, f.state(), "resuming", "estado")
-	f.send(input.Quit, input.FocusIn, input.Esc)
-	check(t, f.state(), "resuming", "estado depois do modal")
+	fixture := newFixture(t, options{config: func(cfg config.Values) { cfg["pause_on_focus_out"] = false }})
+	fixture.send(input.FocusOut)
+	check(t, fixture.state(), "resuming", "estado")
+	fixture.send(input.Quit, input.FocusIn, input.Esc)
+	check(t, fixture.state(), "resuming", "estado depois do modal")
 }
 
 func TestStartingCountdownThenRunning(t *testing.T) {
-	f := newFixture(t, options{config: func(c config.Values) { c["resume_seconds"] = 3 }})
-	if text := f.screenText(); !strings.Contains(text, "Começa em 3") {
+	fixture := newFixture(t, options{config: func(cfg config.Values) { cfg["resume_seconds"] = 3 }})
+	if text := fixture.screenText(); !strings.Contains(text, "Começa em 3") {
 		t.Errorf("a partida começa na contagem:\n%s", text)
 	}
-	f.now = f.now.Add(4 * time.Second)
-	f.session.Update()
-	check(t, f.state(), "running", "depois da contagem")
-	f.screenText() // a tela vista em andamento encerra o "Começa em"
-	f.send(input.PauseToggle)
-	f.send(input.PauseToggle)
-	if text := f.screenText(); !strings.Contains(text, "Retoma em") {
+	fixture.now = fixture.now.Add(4 * time.Second)
+	fixture.session.Update()
+	check(t, fixture.state(), "running", "depois da contagem")
+	fixture.screenText() // a tela vista em andamento encerra o "Começa em"
+	fixture.send(input.PauseToggle)
+	fixture.send(input.PauseToggle)
+	if text := fixture.screenText(); !strings.Contains(text, "Retoma em") {
 		t.Errorf("depois de pausar, a contagem é de retomada:\n%s", text)
 	}
 }
 
 func TestTurnWorksDuringCountdownButNotWhenPaused(t *testing.T) {
-	f := newFixture(t, options{})
-	f.send(input.Up)
-	f.tick()
-	check(t, f.session.game.Direction(), Up, "virou na contagem")
-	f.send(input.PauseToggle)
-	f.send(input.Left)
-	f.tick()
-	check(t, f.session.game.Direction(), Up, "virou pausado")
+	fixture := newFixture(t, options{})
+	fixture.send(input.Up)
+	fixture.tick()
+	check(t, fixture.session.game.Direction(), Up, "virou na contagem")
+	fixture.send(input.PauseToggle)
+	fixture.send(input.Left)
+	fixture.tick()
+	check(t, fixture.session.game.Direction(), Up, "virou pausado")
 }
 
 func TestDeathRecordsAndShowsGameOver(t *testing.T) {
-	f := newFixture(t, options{cols: 22, rows: 12})
-	f.send(input.Up) // sem tempo para a contagem: o relógio manual não corre
+	fixture := newFixture(t, options{cols: 22, rows: 12})
+	fixture.send(input.Up) // sem tempo para a contagem: o relógio manual não corre
 	for range 20 {
-		if f.session.over != nil {
+		if fixture.session.over != nil {
 			break
 		}
-		f.tick()
+		fixture.tick()
 	}
-	if f.session.over == nil {
+	if fixture.session.over == nil {
 		t.Fatal("a cobrinha deveria ter batido na parede")
 	}
-	check(t, f.state(), "paused:user", "estado no fim de jogo")
+	check(t, fixture.state(), "paused:user", "estado no fim de jogo")
 	// morrer grava a partida mesmo sem pontos, mas zero nunca é recorde
-	check(t, len(f.saved()), 1, "partidas gravadas")
-	check(t, f.session.over.NewBest, false, "recorde novo")
+	check(t, len(fixture.saved()), 1, "partidas gravadas")
+	check(t, fixture.session.over.NewBest, false, "recorde novo")
 }
 
 func TestNewBestOnlyWhenBeatingRecord(t *testing.T) {
-	f := newFixture(t, options{})
-	f.scored(5)
-	f.session.finish(Died)
-	if !f.session.over.NewBest {
+	fixture := newFixture(t, options{})
+	fixture.scored(5)
+	fixture.session.finish(Died)
+	if !fixture.session.over.NewBest {
 		t.Error("5 pontos num banco vazio é recorde")
 	}
-	f.session.newGame()
-	check(t, f.session.hasBest, true, "o recorde foi lido")
-	check(t, f.session.best, 5, "recorde anterior")
-	f.scored(5)
-	f.session.finish(Died)
-	if f.session.over.NewBest {
+	fixture.session.newGame()
+	check(t, fixture.session.hasBest, true, "o recorde foi lido")
+	check(t, fixture.session.best, 5, "recorde anterior")
+	fixture.scored(5)
+	fixture.session.finish(Died)
+	if fixture.session.over.NewBest {
 		t.Error("empatar o recorde não é recorde novo")
 	}
-	f.session.newGame()
-	f.scored(0)
-	f.session.finish(Died)
-	if f.session.over.NewBest {
+	fixture.session.newGame()
+	fixture.scored(0)
+	fixture.session.finish(Died)
+	if fixture.session.over.NewBest {
 		t.Error("zero ponto nunca é recorde")
 	}
-	check(t, len(f.saved()), 3, "partidas gravadas")
+	check(t, len(fixture.saved()), 3, "partidas gravadas")
+}
+
+func TestUnknownBestNeverClaimsRecord(t *testing.T) {
+	fixture := newFixture(t, options{})
+	fixture.session.isBestUnknown = true // a leitura do recorde falhou
+	fixture.scored(5)
+	fixture.session.finish(Died)
+	if fixture.session.over.NewBest {
+		t.Error("sem ler o recorde anterior, não dá para dizer que este é novo")
+	}
+	check(t, len(fixture.saved()), 1, "a partida ainda é gravada")
 }
 
 func TestFinishFillsTop(t *testing.T) {
-	f := newFixture(t, options{})
-	if len(f.session.top) != 0 || f.session.top == nil {
-		t.Errorf("banco vazio deveria dar ranking vazio, não nil: %#v", f.session.top)
+	fixture := newFixture(t, options{})
+	if len(fixture.session.top) != 0 || fixture.session.top == nil {
+		t.Errorf("banco vazio deveria dar ranking vazio, não nil: %#v", fixture.session.top)
 	}
-	f.scored(7)
-	f.session.finish(Won)
-	check(t, f.session.over.Won, true, "vitória")
-	check(t, len(f.session.top), 1, "ranking depois da partida")
-	check(t, f.session.top[0].Score, 7, "pontos no ranking")
+	fixture.scored(7)
+	fixture.session.finish(Won)
+	check(t, fixture.session.over.Won, true, "vitória")
+	check(t, len(fixture.session.top), 1, "ranking depois da partida")
+	check(t, fixture.session.top[0].Score, 7, "pontos no ranking")
 }
 
 func TestRestartAfterGameOver(t *testing.T) {
-	f := newFixture(t, options{})
-	f.scored(2)
-	f.session.finish(Died)
-	f.send(input.Restart)
-	if f.session.over != nil || f.session.game.Score() != 0 {
+	fixture := newFixture(t, options{})
+	fixture.scored(2)
+	fixture.session.finish(Died)
+	fixture.send(input.Restart)
+	if fixture.session.over != nil || fixture.session.game.Score() != 0 {
 		t.Fatal("r deveria começar outra partida")
 	}
-	check(t, f.state(), "resuming", "contagem da nova partida")
+	check(t, fixture.state(), "resuming", "contagem da nova partida")
 }
 
 func TestRestartWaitsForRoomWhenTerminalShrank(t *testing.T) {
-	f := newFixture(t, options{})
-	f.scored(2)
-	f.session.finish(Died)
-	f.send(resize{16, 8}, input.Restart)
-	if f.session.game != nil || !f.session.restarting {
+	fixture := newFixture(t, options{})
+	fixture.scored(2)
+	fixture.session.finish(Died)
+	fixture.send(resize{16, 8}, input.Restart)
+	if fixture.session.game != nil || !fixture.session.isRestarting {
 		t.Fatal("sem espaço, a nova partida espera")
 	}
-	check(t, f.state(), "paused:small", "estado")
-	f.send(resize{80, 24})
-	if f.session.game == nil || f.session.restarting {
+	check(t, fixture.state(), "paused:small", "estado")
+	fixture.send(resize{80, 24})
+	if fixture.session.game == nil || fixture.session.isRestarting {
 		t.Fatal("com espaço, a nova partida começa")
 	}
-	check(t, f.state(), "resuming", "estado")
+	check(t, fixture.state(), "resuming", "estado")
 }
 
 func TestSmallTerminal(t *testing.T) {
-	f := newFixture(t, options{cols: 16, rows: 8})
-	check(t, f.state(), "paused:small", "estado")
-	if text := f.screenText(); !strings.Contains(text, "pequeno") {
+	fixture := newFixture(t, options{cols: 16, rows: 8})
+	check(t, fixture.state(), "paused:small", "estado")
+	if text := fixture.screenText(); !strings.Contains(text, "pequeno") {
 		t.Errorf("deveria avisar do terminal pequeno:\n%s", text)
 	}
-	f.send(resize{80, 24})
-	check(t, f.state(), "resuming", "estado depois de crescer")
-	f.send(resize{16, 8})
-	check(t, f.state(), "paused:small", "estado depois de encolher")
+	fixture.send(resize{80, 24})
+	check(t, fixture.state(), "resuming", "estado depois de crescer")
+	fixture.send(resize{16, 8})
+	check(t, fixture.state(), "paused:small", "estado depois de encolher")
 }
 
 func TestPauseKeyOnSmallBoardBecomesSmallPause(t *testing.T) {
-	f := newFixture(t, options{config: func(c config.Values) { c["board"] = "30x20" }})
-	f.send(input.PauseToggle) // pausa manual
-	f.send(resize{30, 12})
-	f.send(input.PauseToggle) // retoma, mas o tabuleiro não cabe
-	check(t, f.state(), "paused:small", "estado")
+	fixture := newFixture(t, options{config: func(cfg config.Values) { cfg["board"] = "30x20" }})
+	fixture.send(input.PauseToggle) // pausa manual
+	fixture.send(resize{30, 12})
+	fixture.send(input.PauseToggle) // retoma, mas o tabuleiro não cabe
+	check(t, fixture.state(), "paused:small", "estado")
 }
 
 func TestSoundOnEatAndDeath(t *testing.T) {
-	f := newFixture(t, options{config: func(c config.Values) { c["sound"] = true }})
-	f.session.sound.start = nil // sem afplay: o sino
+	fixture := newFixture(t, options{config: func(cfg config.Values) { cfg["sound"] = true }})
+	fruit, _ := fixture.session.game.Fruit()
+	fixture.session.game.body = []Point{{fruit.X + 1, fruit.Y}, {fruit.X + 2, fruit.Y}, {fruit.X + 3, fruit.Y}}
+	fixture.session.game.dir = Left
+	fixture.tick()
+	check(t, fixture.bells, 1, "sinos ao comer")
+	check(t, fixture.session.game.Score(), 1, "pontos")
+}
+
+// recordedSound anota o que a sessão pediu ao som, sem tocar nada.
+type recordedSound struct {
+	effects   []string
+	isEnabled bool
+}
+
+func (r *recordedSound) Play(effect sound.Effect) { r.effects = append(r.effects, string(effect)) }
+func (r *recordedSound) SetEnabled(enabled bool)  { r.isEnabled = enabled }
+func (r *recordedSound) Finish(time.Duration)     {}
+
+// eatOnce põe a cobrinha ao lado da fruta e anda um passo.
+func (f *fixture) eatOnce() {
 	fruit, _ := f.session.game.Fruit()
 	f.session.game.body = []Point{{fruit.X + 1, fruit.Y}, {fruit.X + 2, fruit.Y}, {fruit.X + 3, fruit.Y}}
 	f.session.game.dir = Left
 	f.tick()
-	check(t, f.bells, 1, "sinos ao comer")
-	check(t, f.session.game.Score(), 1, "pontos")
+}
+
+// die põe a cobrinha virada para a parede e anda um passo.
+func (f *fixture) die() {
+	f.session.game.body = []Point{{0, 0}, {1, 0}, {2, 0}}
+	f.session.game.dir = Left
+	f.tick()
+}
+
+// Encher o tabuleiro não se monta por teclas: o som da vitória é testado direto.
+func TestSoundOnWin(t *testing.T) {
+	fixture := newFixture(t, options{})
+	fixture.session.over = &ui.Result{}
+	check(t, fixture.session.endEffect(Won), sound.Eat(sound.EatSteps), "som da vitória")
+}
+
+func TestSoundByMoment(t *testing.T) {
+	for _, testCase := range []struct {
+		name  string
+		setup func(*fixture)
+		play  func(*fixture)
+		want  sound.Effect
+	}{
+		{"primeira fruta", func(*fixture) {}, (*fixture).eatOnce, sound.Eat(1)},
+		{"quinta fruta do nível", func(f *fixture) { f.session.game.fruits = 4 }, (*fixture).eatOnce, sound.Eat(5)},
+		{"primeira fruta do nível 2", func(f *fixture) { f.session.game.fruits = 10 }, (*fixture).eatOnce, sound.Eat(1)},
+		{"fruta que muda o nível", func(f *fixture) { f.session.game.fruits = 9 }, (*fixture).eatOnce, sound.LevelUp},
+		{"fim batendo o recorde", func(f *fixture) {
+			f.session.best, f.session.hasBest = 4, true
+			f.scored(5)
+		}, (*fixture).die, sound.Record},
+		{"fim sem bater o recorde", func(f *fixture) {
+			f.session.best, f.session.hasBest = 5, true
+			f.scored(5)
+		}, (*fixture).die, sound.Died},
+		{"fim com o recorde incerto", func(f *fixture) {
+			f.session.isBestUnknown = true
+			f.scored(5)
+		}, (*fixture).die, sound.Died},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newFixture(t, options{config: func(cfg config.Values) {
+				cfg[soundKey] = true
+				cfg[wrapWallsKey] = false
+			}})
+			recorded := &recordedSound{}
+			fixture.session.sound = recorded
+			testCase.setup(fixture)
+			testCase.play(fixture)
+			check(t, strings.Join(recorded.effects, " "), string(testCase.want), "sons tocados")
+		})
+	}
 }
 
 func TestPlayedTimeIsRoundedToSeconds(t *testing.T) {
-	f := newFixture(t, options{})
-	f.session.played = 94*time.Second + 600*time.Millisecond
-	f.scored(1)
-	f.session.finish(Died)
-	check(t, f.saved()[0].DurationS, 95, "duração gravada")
+	fixture := newFixture(t, options{})
+	fixture.session.played = 94*time.Second + 600*time.Millisecond
+	fixture.scored(1)
+	fixture.session.finish(Died)
+	check(t, fixture.saved()[0].DurationS, 95, "duração gravada")
 }
 
 func TestTickFollowsLevel(t *testing.T) {
-	f := newFixture(t, options{})
-	check(t, f.session.tick, time.Second/8, "tick inicial")
-	f.session.game.fruits = 9
-	fruit, _ := f.session.game.Fruit()
-	f.session.game.body = []Point{{fruit.X + 1, fruit.Y}, {fruit.X + 2, fruit.Y}, {fruit.X + 3, fruit.Y}}
-	f.session.game.dir = Left
-	f.tick()
-	check(t, f.session.game.Level(), 2, "nível")
-	check(t, f.session.tick, time.Second/9, "tick no nível 2")
+	fixture := newFixture(t, options{})
+	check(t, fixture.session.tick, time.Second/8, "tick inicial")
+	fixture.session.game.fruits = 9
+	fruit, _ := fixture.session.game.Fruit()
+	fixture.session.game.body = []Point{{fruit.X + 1, fruit.Y}, {fruit.X + 2, fruit.Y}, {fruit.X + 3, fruit.Y}}
+	fixture.session.game.dir = Left
+	fixture.tick()
+	check(t, fixture.session.game.Level(), 2, "nível")
+	check(t, fixture.session.tick, time.Second/9, "tick no nível 2")
 }

@@ -17,32 +17,32 @@ type TypingResult struct {
 // TypingBox mostra o resultado do teste. Sem altura, saem primeiro as letras e o
 // modo, depois o ppm bruto e o aviso de recorde, e por fim a precisão vai para a
 // linha do ppm.
-func TypingBox(c canvas.Canvas, area Area, r TypingResult) {
-	speed := []row{{text: fmt.Sprintf("%d ppm", r.WPM), style: Title}}
-	if r.NewBest {
+func TypingBox(canvas canvas.Canvas, area Area, result TypingResult) {
+	speed := []row{{text: fmt.Sprintf("%d ppm", result.WPM), style: Title}}
+	if result.NewBest {
 		speed = append(speed, row{text: "Novo recorde!", style: won})
 	}
-	accuracy := say(fmt.Sprintf("Precisão %d%%", r.Accuracy))
-	raw := say(fmt.Sprintf("Bruto %d ppm", r.Raw))
+	accuracy := say(fmt.Sprintf("Precisão %d%%", result.Accuracy))
+	raw := say(fmt.Sprintf("Bruto %d ppm", result.Raw))
 	letters := []row{
-		say(fmt.Sprintf("certas %d · erradas %d", r.Correct, r.Wrong)),
-		say(fmt.Sprintf("a mais %d · faltou %d", r.Extra, r.Missed)),
-		{text: r.Mode, style: Dim},
+		say(fmt.Sprintf("certas %d · erradas %d", result.Correct, result.Wrong)),
+		say(fmt.Sprintf("a mais %d · faltou %d", result.Extra, result.Missed)),
+		{text: result.Mode, style: Dim},
 	}
 	keys := []row{action("Tab/Enter", "De novo"), action("Ctrl+R", "Recordes"), action("Esc", "Voltar")}
 
-	_, rows := c.Size()
-	var d dialog
+	_, rows := canvas.Size()
+	var content dialog
 	for _, option := range [][][]row{
 		{speed, append([]row{accuracy, raw}, letters...), keys},
 		{speed, {accuracy, raw}, keys},
 		{speed[:1], {accuracy}, keys},
-		{{{text: fmt.Sprintf("%d ppm · %d%%", r.WPM, r.Accuracy), style: Title}}, keys},
+		{{{text: fmt.Sprintf("%d ppm · %d%%", result.WPM, result.Accuracy), style: Title}}, keys},
 	} {
-		d = dialog{title: "Resultado", titleStyle: Title, sections: option}
-		if d.shape(c, area).height() <= room(rows) {
+		content = dialog{title: "Resultado", titleStyle: Title, sections: option}
+		if content.shape(canvas, area).height() <= room(rows) {
 			break
 		}
 	}
-	d.draw(c, area)
+	content.draw(canvas, area)
 }

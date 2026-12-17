@@ -66,9 +66,9 @@ const (
 func (s *Settings) Selected() SettingRow { return s.Rows[s.cursor] }
 
 // Key aplica um evento ao diálogo.
-func (s *Settings) Key(ev input.Event) SettingsResult {
+func (s *Settings) Key(event input.Event) SettingsResult {
 	row := s.Selected()
-	switch ev.Kind {
+	switch event.Kind {
 	case input.Enter:
 		return SettingsSave
 	case input.Esc, input.Quit:
@@ -109,16 +109,16 @@ func (s *Settings) Key(ev input.Event) SettingsResult {
 func (s *Settings) step(row SettingRow, delta int) {
 	switch row.Kind {
 	case ToggleKind:
-		on, _ := s.Values[row.Key].(bool)
-		s.set(row.Key, !on)
+		enabled, _ := s.Values[row.Key].(bool)
+		s.set(row.Key, !enabled)
 	case RangeKind:
-		n, _ := s.Values[row.Key].(int)
-		s.set(row.Key, min(max(n+delta, row.Min), row.Max))
+		value, _ := s.Values[row.Key].(int)
+		s.set(row.Key, min(max(value+delta, row.Min), row.Max))
 	case ChoiceKind:
 		text, _ := s.Values[row.Key].(string)
 		i := max(slices.Index(row.Options, text), 0)
-		n := len(row.Options)
-		s.set(row.Key, row.Options[((i+delta)%n+n)%n])
+		count := len(row.Options)
+		s.set(row.Key, row.Options[((i+delta)%count+count)%count])
 	}
 }
 
@@ -135,8 +135,8 @@ func (s *Settings) set(key string, value any) {
 }
 
 // SettingsFits diz se o diálogo pode ser desenhado na tela.
-func SettingsFits(c canvas.Canvas) bool {
-	cols, rows := c.Size()
+func SettingsFits(canvas canvas.Canvas) bool {
+	cols, rows := canvas.Size()
 	return cols >= minCols && rows >= minRows
 }
 
@@ -145,19 +145,19 @@ func SettingsNeed() (cols, rows int) { return minCols, minRows }
 
 // layout é o que acompanha a lista; sai aos poucos quando a tela é baixa.
 type layout struct {
-	margin      bool
-	nav         int // linhas de navegação: 2 com as setas, 1 só a da linha atual
-	hint, rules bool
+	hasMargin         bool
+	nav               int // linhas de navegação: 2 com as setas, 1 só a da linha atual
+	hasHint, hasRules bool
 }
 
 var layouts = []layout{
-	{margin: true, nav: 2, hint: true, rules: true},
-	{nav: 2, hint: true, rules: true},
-	{nav: 1, hint: true, rules: true},
-	{nav: 1, hint: true},
-	{hint: true, rules: true},
-	{nav: 1, rules: true},
-	{rules: true},
+	{hasMargin: true, nav: 2, hasHint: true, hasRules: true},
+	{nav: 2, hasHint: true, hasRules: true},
+	{nav: 1, hasHint: true, hasRules: true},
+	{nav: 1, hasHint: true},
+	{hasHint: true, hasRules: true},
+	{nav: 1, hasRules: true},
+	{hasRules: true},
 	{nav: 1},
 	{},
 }
@@ -165,55 +165,55 @@ var layouts = []layout{
 // SettingsBox desenha o diálogo no meio da tela em três blocos: a lista, o aviso
 // com a dica e as teclas. Com mais itens que linhas, a lista rola para manter o
 // cursor à vista.
-func SettingsBox(c canvas.Canvas, s *Settings) {
-	cols, rows := c.Size()
-	g := s.measure(cols)
-	text := s.info(g.inner)
-	shown := chooseLayout(len(s.Rows), rows-2, len(text.status), len(text.hint))
-	if !shown.hint {
+func SettingsBox(canvas canvas.Canvas, settings *Settings) {
+	cols, rows := canvas.Size()
+	size := settings.measure(cols)
+	text := settings.info(size.inner)
+	shown := chooseLayout(len(settings.Rows), rows-2, len(text.status), len(text.hint))
+	if !shown.hasHint {
 		text.hint = nil
 	}
 	extra := shown.extra(len(text.status), len(text.hint))
-	visible := max(min(len(s.Rows), rows-2-extra), 1)
-	s.scroll(visible)
+	visible := max(min(len(settings.Rows), rows-2-extra), 1)
+	settings.scroll(visible)
 
-	x, y, width, height := openPanel(c, Area{}, g.width, visible+extra+2, "Configurações", Title)
-	w := &writer{
-		c: c, x: x, left: x + 1 + g.padding, width: width, inner: g.inner,
-		line: y + 1, bottom: y + height - 1, rules: shown.rules,
+	x, y, width, height := openPanel(canvas, Area{}, size.width, visible+extra+2, "Configurações", Title)
+	out := &writer{
+		canvas: canvas, x: x, left: x + 1 + size.padding, width: width, inner: size.inner,
+		line: y + 1, bottom: y + height - 1, hasRules: shown.hasRules,
 	}
-	if shown.margin {
-		w.line++
+	if shown.hasMargin {
+		out.line++
 	}
-	s.drawList(w, visible, g)
-	text.draw(w)
-	w.rule()
-	s.drawKeys(w, shown.nav)
+	settings.drawList(out, visible, size)
+	text.draw(out)
+	out.rule()
+	settings.drawKeys(out, shown.nav)
 }
 
 // geometry são as medidas horizontais do diálogo.
 type geometry struct{ width, padding, inner, label, bar int }
 
 // measure usa a largura do conteúdo com a barra inteira, ou o que a tela der.
-func (s *Settings) measure(cols int) (g geometry) {
+func (s *Settings) measure(cols int) (size geometry) {
 	for _, row := range s.Rows {
-		g.label = max(g.label, utf8.RuneCountInString(row.Label))
+		size.label = max(size.label, utf8.RuneCountInString(row.Label))
 	}
-	want := 2 + g.label + 1 + maxBar + 7
+	want := 2 + size.label + 1 + maxBar + 7
 	limit := cols
 	if cols >= 30 {
-		g.padding, limit = 1, cols-2
+		size.padding, limit = 1, cols-2
 	}
 	if want+6 <= limit {
-		g.padding = 2
+		size.padding = 2
 	}
-	g.width = min(want+2+2*g.padding, limit)
-	g.inner = g.width - 2 - 2*g.padding
-	g.bar = min(g.inner-2-g.label-1-7, maxBar)
-	if g.bar < minBar {
-		g.bar = 0
+	size.width = min(want+2+2*size.padding, limit)
+	size.inner = size.width - 2 - 2*size.padding
+	size.bar = min(size.inner-2-size.label-1-7, maxBar)
+	if size.bar < minBar {
+		size.bar = 0
 	}
-	return g
+	return size
 }
 
 // info é o texto abaixo da lista, já quebrado: a dica e o aviso (ou o erro).
@@ -238,43 +238,43 @@ func (s *Settings) info(width int) info {
 }
 
 // draw escreve o bloco, se houver o que dizer.
-func (i info) draw(w *writer) {
+func (i info) draw(out *writer) {
 	if len(i.hint)+len(i.status) == 0 {
 		return
 	}
-	w.rule()
+	out.rule()
 	for _, text := range i.hint {
-		w.put(text, Dim)
+		out.put(text, Dim)
 	}
 	for _, text := range i.status {
-		w.put(text, i.statusStyle)
+		out.put(text, i.statusStyle)
 	}
 }
 
 // extra são as linhas que o layout ocupa além da lista, fora a moldura.
 func (l layout) extra(status, hint int) int {
 	text := status
-	if l.hint {
+	if l.hasHint {
 		text += hint
 	}
-	n := text + 1 + l.nav // o 1 são as teclas de salvar
-	if l.margin {
-		n += 2
+	lines := text + 1 + l.nav // o 1 são as teclas de salvar
+	if l.hasMargin {
+		lines += 2
 	}
-	if l.rules {
-		n++
+	if l.hasRules {
+		lines++
 		if text > 0 {
-			n++
+			lines++
 		}
 	}
-	return n
+	return lines
 }
 
 // chooseLayout é o primeiro layout em que a lista inteira cabe em room linhas; se
 // nenhum, o mais enxuto.
 func chooseLayout(items, room, status, hint int) (shown layout) {
-	for _, l := range layouts {
-		if shown = l; items+l.extra(status, hint) <= room {
+	for _, candidate := range layouts {
+		if shown = candidate; items+candidate.extra(status, hint) <= room {
 			break
 		}
 	}
@@ -289,84 +289,85 @@ func (s *Settings) scroll(visible int) {
 
 // writer escreve linha a linha dentro da caixa, sem passar da moldura de baixo.
 type writer struct {
-	c            canvas.Canvas
+	canvas       canvas.Canvas
 	x, left      int // a moldura e o começo do texto
 	width, inner int // da caixa e do texto
 	line, bottom int
-	rules        bool
+	hasRules     bool
 }
 
 func (w *writer) put(text string, style tcell.Style) {
 	if w.line < w.bottom {
-		w.c.Text(w.left, w.line, text, style)
+		w.canvas.Text(w.left, w.line, text, style)
 	}
 	w.line++
 }
 
 // rule separa os blocos, quando o layout tem separadores.
 func (w *writer) rule() {
-	if w.rules && w.line < w.bottom {
-		w.c.Text(w.x, w.line, "├"+strings.Repeat("─", w.width-2)+"┤", Border)
+	if w.hasRules && w.line < w.bottom {
+		w.canvas.Text(w.x, w.line, "├"+strings.Repeat("─", w.width-2)+"┤", Border)
 		w.line++
 	}
 }
 
-func (w *writer) hints(pairs [][2]string) {
+func (w *writer) hints(pairs []Hint) {
 	if w.line < w.bottom {
-		Hints(w.c, w.left, w.line, w.inner, pairs)
+		Hints(w.canvas, w.left, w.line, w.inner, pairs)
 	}
 	w.line++
 }
 
-func (s *Settings) drawList(w *writer, visible int, g geometry) {
+func (s *Settings) drawList(out *writer, visible int, size geometry) {
 	for i := range visible {
-		n := s.offset + i
+		index := s.offset + i
 		style, marker := tcell.StyleDefault, "  "
-		if n == s.cursor {
+		if index == s.cursor {
 			style, marker = Selected, "▸ "
 		}
 		if i == 0 && s.offset > 0 {
-			w.c.Put(w.x+w.width-1, w.line, "▲", Title)
+			out.canvas.Put(out.x+out.width-1, out.line, "▲", Title)
 		}
 		if i == visible-1 && s.offset+visible < len(s.Rows) {
-			w.c.Put(w.x+w.width-1, w.line, "▼", Title)
+			out.canvas.Put(out.x+out.width-1, out.line, "▼", Title)
 		}
-		w.put(s.rowText(s.Rows[n], marker, g.inner, g.label, g.bar), style)
+		out.put(s.rowText(s.Rows[index], marker, size), style)
 	}
 }
 
 // drawKeys escreve a navegação (nav linhas) e as teclas de salvar.
-func (s *Settings) drawKeys(w *writer, nav int) {
+func (s *Settings) drawKeys(out *writer, nav int) {
 	if nav > 1 {
-		w.hints([][2]string{{"↑↓", "escolhe"}, {"←→", "muda"}})
+		out.hints([]Hint{{Key: "↑↓", Label: "escolhe"}, {Key: "←→", Label: "muda"}})
 	}
 	if nav > 0 {
-		w.hints(rowKeys[s.Selected().Kind])
+		out.hints(rowKeys[s.Selected().Kind])
 	}
-	keys := [][2]string{{"Enter", "salvar"}, {"Esc/q", "cancelar"}}
-	if w.inner < 30 {
-		keys = [][2]string{{"Enter", "ok"}, {"Esc/q", "sai"}}
+	keys := []Hint{{Key: "Enter", Label: "salvar"}, {Key: "Esc/q", Label: "cancelar"}}
+	if out.inner < 30 {
+		keys = []Hint{{Key: "Enter", Label: "ok"}, {Key: "Esc/q", Label: "sai"}}
 	}
-	w.hints(keys)
+	out.hints(keys)
 }
 
 // rowKeys são os atalhos próprios de cada controle.
-var rowKeys = map[SettingKind][][2]string{
-	ToggleKind: {{"<space>/p", "marca"}},
-	ChoiceKind: {{"<space>/p", "troca"}},
-	RangeKind:  {{"PgUp/Dn", "±10"}, {"Home/End", "limite"}},
+var rowKeys = map[SettingKind][]Hint{
+	ToggleKind: {{Key: "<space>/p", Label: "marca"}},
+	ChoiceKind: {{Key: "<space>/p", Label: "troca"}},
+	RangeKind:  {{Key: "PgUp/Dn", Label: "±10"}, {Key: "Home/End", Label: "limite"}},
 }
 
-// rowText é uma linha da lista, preenchida até width.
-func (s *Settings) rowText(row SettingRow, marker string, width, label, bar int) string {
-	control := s.control(row, bar)
+// rowText é uma linha da lista, preenchida até size.inner.
+func (s *Settings) rowText(row SettingRow, marker string, size geometry) string {
+	width := size.inner
+	control := s.control(row, size.bar)
 	room := max(width-2-1-utf8.RuneCountInString(control), 0)
 	name := row.Label
 	if utf8.RuneCountInString(name) > room && row.Short != "" {
 		name = row.Short
 	}
 	name = clipEllipsis(name, room)
-	pad := min(label, room) - utf8.RuneCountInString(name)
+	pad := min(size.label, room) - utf8.RuneCountInString(name)
 	text := marker + name + strings.Repeat(" ", max(pad, 0)+1) + control
 	return clip(text+strings.Repeat(" ", max(width-utf8.RuneCountInString(text), 0)), width)
 }
@@ -375,21 +376,21 @@ func (s *Settings) rowText(row SettingRow, marker string, width, label, bar int)
 func (s *Settings) control(row SettingRow, bar int) string {
 	switch row.Kind {
 	case ToggleKind:
-		if on, _ := s.Values[row.Key].(bool); on {
+		if enabled, _ := s.Values[row.Key].(bool); enabled {
 			return "[x]"
 		}
 		return "[ ]"
 	case RangeKind:
-		n, _ := s.Values[row.Key].(int)
+		value, _ := s.Values[row.Key].(int)
 		if bar == 0 {
-			return fmt.Sprintf("‹ %3d ›", n)
+			return fmt.Sprintf("‹ %3d ›", value)
 		}
 		filled := 0
-		if n > row.Min && row.Max > row.Min {
-			filled = max((n-row.Min)*bar/(row.Max-row.Min), 1)
+		if value > row.Min && row.Max > row.Min {
+			filled = max((value-row.Min)*bar/(row.Max-row.Min), 1)
 		}
 		filled = min(filled, bar)
-		return fmt.Sprintf("◂%s%s %3d ▸", strings.Repeat("━", filled), strings.Repeat("─", bar-filled), n)
+		return fmt.Sprintf("◂%s%s %3d ▸", strings.Repeat("━", filled), strings.Repeat("─", bar-filled), value)
 	}
 	text, _ := s.Values[row.Key].(string)
 	return "‹ " + text + " ›"

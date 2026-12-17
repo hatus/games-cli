@@ -27,13 +27,33 @@ var (
 	wordsPresets = []int{10, 25, 50}
 )
 
+// Chaves de typer.yaml.
+const (
+	languageKey = "language"
+	modeKey     = "mode"
+	timeKey     = "time"
+	wordsKey    = "words"
+	soundKey    = "sound"
+)
+
+// optionField é a opção que a tela inicial troca com as setas.
+type optionField int
+
+const (
+	languageField optionField = iota
+	modeField
+	amountField  // o valor do modo: duração ou total de palavras
+	optionFields // quantas são
+)
+
 // Schema são as chaves de typer.yaml, além das comuns a todos os jogos.
 func Schema() []config.Field {
 	return []config.Field{
-		{Key: "language", Kind: config.String, Default: langPT, Match: languagePattern},
-		{Key: "mode", Kind: config.String, Default: modeTime, Match: modePattern},
-		{Key: "time", Kind: config.Int, Default: 30, Min: 5, Max: 300},
-		{Key: "words", Kind: config.Int, Default: 25, Min: 5, Max: 500},
+		{Key: languageKey, Kind: config.String, Default: langPT, Match: languagePattern},
+		{Key: modeKey, Kind: config.String, Default: modeTime, Match: modePattern},
+		{Key: timeKey, Kind: config.Int, Default: 30, Min: 5, Max: 300},
+		{Key: wordsKey, Kind: config.Int, Default: 25, Min: 5, Max: 500},
+		{Key: soundKey, Kind: config.Bool, Default: true},
 	}
 }
 
@@ -45,8 +65,8 @@ type choice struct {
 
 func choiceFrom(cfg config.Values) choice {
 	return choice{
-		language: cfg.Text("language"), mode: cfg.Text("mode"),
-		seconds: cfg.Int("time"), words: cfg.Int("words"),
+		language: cfg.Text(languageKey), mode: cfg.Text(modeKey),
+		seconds: cfg.Int(timeKey), words: cfg.Int(wordsKey),
 	}
 }
 
@@ -54,7 +74,7 @@ func choiceFrom(cfg config.Values) choice {
 func (c choice) changes(cfg config.Values) config.Values {
 	changes := config.Values{}
 	for key, value := range map[string]any{
-		"language": c.language, "mode": c.mode, "time": c.seconds, "words": c.words,
+		languageKey: c.language, modeKey: c.mode, timeKey: c.seconds, wordsKey: c.words,
 	} {
 		if cfg[key] != value {
 			changes[key] = value
@@ -94,16 +114,16 @@ func (c choice) label() string {
 	return fmt.Sprintf("%s tempo %ds", c.language, c.seconds)
 }
 
-// cycle troca a opção option (0 idioma, 1 modo, 2 valor); step é +1 ou -1.
-func (c choice) cycle(option, step int) choice {
+// cycle troca o valor da opção option; step é +1 ou -1.
+func (c choice) cycle(option optionField, step int) choice {
 	switch {
-	case option == 0 && c.language == langPT:
+	case option == languageField && c.language == langPT:
 		c.language = langEN
-	case option == 0:
+	case option == languageField:
 		c.language = langPT
-	case option == 1 && c.mode == modeTime:
+	case option == modeField && c.mode == modeTime:
 		c.mode = modeWords
-	case option == 1:
+	case option == modeField:
 		c.mode = modeTime
 	case c.mode == modeWords:
 		c.words = nextPreset(wordsPresets, c.words, step)
@@ -116,14 +136,14 @@ func (c choice) cycle(option, step int) choice {
 // nextPreset é o preset seguinte a value no sentido de step, dando a volta.
 func nextPreset(presets []int, value, step int) int {
 	if step > 0 {
-		if i := slices.IndexFunc(presets, func(p int) bool { return p > value }); i >= 0 {
+		if i := slices.IndexFunc(presets, func(preset int) bool { return preset > value }); i >= 0 {
 			return presets[i]
 		}
 		return presets[0]
 	}
-	for _, p := range slices.Backward(presets) {
-		if p < value {
-			return p
+	for _, preset := range slices.Backward(presets) {
+		if preset < value {
+			return preset
 		}
 	}
 	return presets[len(presets)-1]

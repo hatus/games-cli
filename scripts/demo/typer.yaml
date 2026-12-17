@@ -2,3 +2,4 @@
 language: pt
 mode: words
 words: 25
+sound: false

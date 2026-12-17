@@ -24,6 +24,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -67,14 +68,14 @@ type app struct {
 
 func main() {
 	ctx, signalCode := notifySignals()
-	a := &app{
+	application := &app{
 		ctx: ctx, signalCode: signalCode,
 		stdout: os.Stdout, stderr: os.Stderr,
 		games:      newRegistry(builtinGames()...),
 		isTTY:      stdinAndStdoutAreTerminals,
 		openScreen: openScreen,
 	}
-	os.Exit(a.run(os.Args[1:]))
+	os.Exit(application.run(os.Args[1:]))
 }
 
 // notifySignals cancela o contexto no primeiro SIGINT, SIGTERM ou SIGHUP e guarda
@@ -87,7 +88,7 @@ func notifySignals() (context.Context, func() int) {
 	var first atomic.Int32
 	go func() {
 		for sig := range signals {
-			if n, ok := sig.(syscall.Signal); ok && first.CompareAndSwap(0, int32(n)) {
+			if number, ok := sig.(syscall.Signal); ok && first.CompareAndSwap(0, int32(number)) {
 				cancel()
 			}
 		}
@@ -129,9 +130,14 @@ func (a *app) out(text string) {
 	}
 }
 
-// say escreve uma mensagem do games no stderr.
+// unsafeInMessage são os caracteres de controle fora TAB e quebra de linha.
+var unsafeInMessage = regexp.MustCompile(`[\x00-\x08\x0b-\x1f\x7f-\x9f]+`)
+
+// say escreve uma mensagem do games no stderr. Os erros citam texto de fora
+// (um backup, o banco, a config): nada de escape no terminal.
 func (a *app) say(format string, args ...any) {
-	_, _ = fmt.Fprintf(a.stderr, "games: "+format+"\n", args...)
+	message := unsafeInMessage.ReplaceAllString(fmt.Sprintf(format, args...), " ")
+	_, _ = io.WriteString(a.stderr, "games: "+message+"\n")
 }
 
 // fail escreve o erro no stderr e devolve o código de saída.
@@ -153,38 +159,51 @@ func (a *app) run(args []string) (code int) {
 	if len(args) == 0 {
 		return a.menu()
 	}
-	cmd, rest := args[0], args[1:]
+	name, rest := args[0], args[1:]
+	if command, ok := commands[name]; ok {
+		return command(a, rest)
+	}
 	switch {
-	case cmd == "-h" || cmd == "--help" || cmd == "help":
-		a.out(help)
-		return 0
-	case cmd == "--version":
-		if len(rest) > 0 {
-			return a.fail(2, "uso: games --version")
-		}
-		a.out("games " + version + "\n")
-		return 0
-	case cmd == "list":
-		if len(rest) > 0 {
-			return a.fail(2, "uso: games list")
-		}
-		a.out(a.games.list())
-		return 0
-	case cmd == "size":
-		return a.size(rest)
-	case cmd == "scores":
-		if len(rest) > 1 {
-			return a.fail(2, "uso: games scores [jogo]")
-		}
-		return a.scores(rest)
-	case cmd == "backup":
-		return a.backup(rest)
-	case cmd == "restore":
-		return a.restore(rest)
-	case strings.HasPrefix(cmd, "-"):
-		return a.fail(2, "opção desconhecida: %s\n%s", cmd, help)
+	case strings.HasPrefix(name, "-"):
+		return a.fail(2, "opção desconhecida: %s\n%s", name, help)
 	case len(rest) > 0:
 		return a.fail(2, "uso: games <nome>")
 	}
-	return a.play(cmd)
+	return a.play(name)
+}
+
+// commands são os subcomandos do `games`. Um novo entra aqui, no texto de help
+// e em reserved.
+var commands = map[string]func(a *app, args []string) int{
+	"-h":        (*app).showHelp,
+	"--help":    (*app).showHelp,
+	"help":      (*app).showHelp,
+	"--version": (*app).showVersion,
+	"list":      (*app).list,
+	"size":      (*app).size,
+	"scores":    (*app).scores,
+	"backup":    (*app).backup,
+	"restore":   (*app).restore,
+}
+
+func (a *app) showHelp([]string) int {
+	a.out(help)
+	return 0
+}
+
+func (a *app) showVersion(args []string) int {
+	if len(args) > 0 {
+		return a.fail(2, "uso: games --version")
+	}
+	a.out("games " + version + "\n")
+	return 0
+}
+
+// list é o `games list`.
+func (a *app) list(args []string) int {
+	if len(args) > 0 {
+		return a.fail(2, "uso: games list")
+	}
+	a.out(a.games.list())
+	return 0
 }

@@ -20,11 +20,11 @@ func TestWordLists(t *testing.T) {
 				t.Errorf("%s: palavra inválida ou repetida %q", language, w)
 			}
 			seen[w] = true
-			for _, r := range w {
-				if !unicode.IsLetter(r) {
+			for _, letter := range w {
+				if !unicode.IsLetter(letter) {
 					t.Errorf("%s: %q tem o que não é letra", language, w)
 				}
-				accented = accented || r > unicode.MaxASCII
+				accented = accented || letter > unicode.MaxASCII
 			}
 		}
 		if accented != (language == langPT) {

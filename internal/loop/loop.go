@@ -76,7 +76,8 @@ func (l *Loop) Pause(reason Reason) {
 // Resume sai da pausa daquele motivo (ou de qualquer uma, com AnyReason) e começa a
 // contagem. Devolve falso se não havia o que retomar.
 func (l *Loop) Resume(reason Reason) bool {
-	if l.state != Paused || reason != AnyReason && l.reason != reason {
+	isOtherReason := reason != AnyReason && l.reason != reason
+	if l.state != Paused || isOtherReason {
 		return false
 	}
 	l.state = Resuming

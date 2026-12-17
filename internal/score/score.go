@@ -23,6 +23,8 @@ import (
 
 	"modernc.org/sqlite" // registra o driver "sqlite", sem CGO
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"github.com/hatus/games-cli/internal/xdg"
 )
 
 // migrations[i] leva o banco da versão i para i+1.
@@ -56,11 +58,7 @@ func DefaultPath() string {
 	if path := os.Getenv("GAMES_CLI_DB"); path != "" {
 		return path
 	}
-	base := os.Getenv("XDG_DATA_HOME")
-	if base == "" {
-		base = filepath.Join(os.Getenv("HOME"), ".local", "share")
-	}
-	return filepath.Join(base, "games-cli", "scores.db")
+	return filepath.Join(xdg.DataDir(), "scores.db")
 }
 
 // OpenDB abre o arquivo com busy_timeout e WAL, sem migrar. Usa uma conexão
@@ -110,9 +108,9 @@ type querier interface {
 
 // Version lê o PRAGMA user_version.
 func Version(ctx context.Context, db querier) (int, error) {
-	var v int
-	err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v)
-	return v, err
+	var version int
+	err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version)
+	return version, err
 }
 
 // VersionError diz que o banco tem uma versão que este código não entende: mais
@@ -144,17 +142,18 @@ func Unreadable(err error) bool {
 }
 
 func pendingFrom(ctx context.Context, db querier) (int, error) {
-	v, err := Version(ctx, db)
-	if err == nil && (v < 0 || v > SchemaVersion()) {
-		err = &VersionError{Found: v}
+	version, err := Version(ctx, db)
+	isUnknown := version < 0 || version > SchemaVersion()
+	if err == nil && isUnknown {
+		err = &VersionError{Found: version}
 	}
-	return v, err
+	return version, err
 }
 
 // Migrate aplica as migrações pendentes; falha se o banco for mais novo.
 func Migrate(ctx context.Context, db *sql.DB) error {
-	v, err := pendingFrom(ctx, db)
-	if err != nil || v == SchemaVersion() {
+	version, err := pendingFrom(ctx, db)
+	if err != nil || version == SchemaVersion() {
 		return err
 	}
 	tx, err := db.BeginTx(ctx, nil) // BEGIN IMMEDIATE: segura o lock de escrita
@@ -163,10 +162,10 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	}
 	defer func() { _ = tx.Rollback() }() // sem efeito depois do Commit
 	// relê com o lock: outra execução pode ter migrado enquanto esperávamos
-	if v, err = pendingFrom(ctx, tx); err != nil || v == SchemaVersion() {
+	if version, err = pendingFrom(ctx, tx); err != nil || version == SchemaVersion() {
 		return err
 	}
-	for _, migration := range migrations[v:] {
+	for _, migration := range migrations[version:] {
 		for _, statement := range migration {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return err
@@ -229,13 +228,13 @@ func (s *Store) Record(game string, points, durationS int, meta any) (int64, err
 }
 
 func (s *Store) insert(game string, points, durationS int, meta any) (int64, error) {
-	var encoded any              // NULL sem meta
-	b, err := json.Marshal(meta) // chaves de mapa em ordem alfabética
+	var encoded any                    // NULL sem meta
+	payload, err := json.Marshal(meta) // chaves de mapa em ordem alfabética
 	if err != nil {
 		return 0, err
 	}
-	if string(b) != "null" { // nil, inclusive um mapa nil
-		encoded = string(b)
+	if string(payload) != "null" { // nil, inclusive um mapa nil
+		encoded = string(payload)
 	}
 	// partidas distintas podem ter a mesma pontuação no mesmo milissegundo
 	for attempt := range insertAttempts {
@@ -248,37 +247,38 @@ func (s *Store) insert(game string, points, durationS int, meta any) (int64, err
 		if err != nil {
 			return 0, err
 		}
-		n, err := result.RowsAffected()
+		affected, err := result.RowsAffected()
 		if err != nil {
 			return 0, err
 		}
-		if n > 0 {
+		if affected > 0 {
 			return result.LastInsertId()
 		}
 	}
 	return 0, errors.New("nenhuma linha inserida após cinco tentativas")
 }
 
-// Best é a maior pontuação do jogo; false se não há partidas ou se a consulta
-// falha (o jogo segue sem mostrar recorde).
-func (s *Store) Best(game string) (int, bool) {
+// Best é a maior pontuação do jogo; false se não há partidas. Com erro na
+// consulta, quem chama não sabe o recorde e não pode anunciar um novo.
+func (s *Store) Best(game string) (int, bool, error) {
 	return s.maxScore("SELECT MAX(score) FROM scores WHERE game = ?", game)
 }
 
-// BestOf é o Best só das partidas de um modo (meta.mode).
-func (s *Store) BestOf(game, mode string) (int, bool) {
+// BestByMode é o Best só das partidas de um modo (meta.mode). Uma partida com meta
+// que não é JSON faz a consulta falhar.
+func (s *Store) BestByMode(game, mode string) (int, bool, error) {
 	return s.maxScore("SELECT MAX(score) FROM scores WHERE game = ? AND json_extract(meta, '$.mode') = ?", game, mode)
 }
 
-func (s *Store) maxScore(query string, args ...any) (int, bool) {
+func (s *Store) maxScore(query string, args ...any) (int, bool, error) {
 	if s == nil {
-		return 0, false
+		return 0, false, nil
 	}
 	var best sql.NullInt64
 	if err := s.db.QueryRow(query, args...).Scan(&best); err != nil {
-		return 0, false
+		return 0, false, fmt.Errorf("não deu para ler o recorde (%s): %w", s.path, err)
 	}
-	return int(best.Int64), best.Valid
+	return int(best.Int64), best.Valid, nil
 }
 
 // Entry é uma partida gravada.
@@ -290,13 +290,13 @@ type Entry struct {
 	Meta      string
 }
 
-// Top são as n melhores partidas do jogo; no empate, a mais antiga antes.
-func (s *Store) Top(game string, n int) ([]Entry, error) {
-	return s.entries(`FROM scores WHERE game = ? ORDER BY score DESC, played_at ASC LIMIT ?`, game, n)
+// Top são as limit melhores partidas do jogo; no empate, a mais antiga antes.
+func (s *Store) Top(game string, limit int) ([]Entry, error) {
+	return s.entries(`FROM scores WHERE game = ? ORDER BY score DESC, played_at ASC LIMIT ?`, game, limit)
 }
 
-// Of são todas as partidas de um modo (meta.mode), na ordem do Top.
-func (s *Store) Of(game, mode string) ([]Entry, error) {
+// ByMode são todas as partidas de um modo (meta.mode), na ordem do Top.
+func (s *Store) ByMode(game, mode string) ([]Entry, error) {
 	return s.entries(`FROM scores WHERE game = ? AND json_extract(meta, '$.mode') = ?
 		ORDER BY score DESC, played_at ASC`, game, mode)
 }
@@ -313,11 +313,11 @@ func (s *Store) entries(from string, args ...any) ([]Entry, error) {
 	defer func() { _ = rows.Close() }()
 	var entries []Entry
 	for rows.Next() {
-		var e Entry
-		if err := rows.Scan(&e.ID, &e.Score, &e.PlayedAt, &e.DurationS, &e.Meta); err != nil {
+		var entry Entry
+		if err := rows.Scan(&entry.ID, &entry.Score, &entry.PlayedAt, &entry.DurationS, &entry.Meta); err != nil {
 			return nil, err
 		}
-		entries = append(entries, e)
+		entries = append(entries, entry)
 	}
 	return entries, rows.Err()
 }
@@ -346,9 +346,9 @@ func (s *Store) Games() ([]string, error) {
 // LocalTime mostra um played_at no fuso local, como "05/12/2026 18:03". Texto
 // que não é uma data volta como veio.
 func LocalTime(playedAt string) string {
-	t, err := time.Parse(time.RFC3339, playedAt)
+	parsed, err := time.Parse(time.RFC3339, playedAt)
 	if err != nil {
 		return playedAt
 	}
-	return t.Local().Format("02/01/2006 15:04")
+	return parsed.Local().Format("02/01/2006 15:04")
 }

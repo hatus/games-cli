@@ -53,10 +53,16 @@ func (v Values) Bool(key string) bool { return v[key].(bool) }
 // Text devolve o valor de uma chave String do schema.
 func (v Values) Text(key string) string { return v[key].(string) }
 
+// Chaves de todos os jogos.
+const (
+	ResumeSecondsKey   = "resume_seconds"
+	PauseOnFocusOutKey = "pause_on_focus_out"
+)
+
 // Common são as chaves de todos os jogos. Um jogo pode sobrepor o padrão.
 var Common = []Field{
-	{Key: "resume_seconds", Kind: Int, Default: 3, Min: 0, Max: 10},
-	{Key: "pause_on_focus_out", Kind: Bool, Default: true},
+	{Key: ResumeSecondsKey, Kind: Int, Default: 3, Min: 0, Max: 10},
+	{Key: PauseOnFocusOutKey, Kind: Bool, Default: true},
 }
 
 // Dir é o diretório da config: GAMES_CLI_CONF, senão o XDG.
@@ -74,27 +80,27 @@ func Dir() string {
 // Load lê games.yaml e <game>.yaml de dir sobre os padrões de schema e Common.
 // dir vazio não lê nada; game vazio lê só o games.yaml.
 func Load(dir, game string, schema []Field) (Values, []string) {
-	l := newLoader(schema)
+	builder := newLoader(schema)
 	if dir == "" {
-		return l.values, nil
+		return builder.values, nil
 	}
 	for _, name := range []string{"games", game} {
 		if name != "" {
-			l.file = filepath.Join(dir, name+".yaml")
-			l.read()
+			builder.file = filepath.Join(dir, name+".yaml")
+			builder.read()
 		}
 	}
-	return l.values, l.warnings
+	return builder.values, builder.warnings
 }
 
 // newLoader começa dos padrões de schema e Common.
 func newLoader(schema []Field) loader {
-	l := loader{fields: map[string]Field{}, values: Values{}}
-	for _, f := range slices.Concat(Common, schema) {
-		l.fields[f.Key] = f
-		l.values[f.Key] = f.Default
+	builder := loader{fields: map[string]Field{}, values: Values{}}
+	for _, field := range slices.Concat(Common, schema) {
+		builder.fields[field.Key] = field
+		builder.values[field.Key] = field.Default
 	}
-	return l
+	return builder
 }
 
 var errNotMapping = errors.New("esperava um mapa de chaves")
@@ -158,8 +164,8 @@ func (l *loader) merge(node *yaml.Node, prefix string) {
 		case strings.Contains(key, "."): // "speed.start" numa linha só não vale
 			l.warn("chave desconhecida '%s', ignorada", path)
 		case isLeaf:
-			if v, ok := parse(field, value); ok {
-				l.values[path] = v
+			if parsed, ok := parse(field, value); ok {
+				l.values[path] = parsed
 			} else {
 				l.warn("valor inválido em '%s' (%s), usando o padrão (%v)", path, show(value), field.Default)
 			}
@@ -190,25 +196,26 @@ var (
 
 // parse valida o texto do YAML, sem confiar no tipo que o parser deduziu:
 // "8" entre aspas é número e "on" é verdadeiro.
-func parse(f Field, node *yaml.Node) (any, bool) {
+func parse(field Field, node *yaml.Node) (any, bool) {
 	if node.Kind != yaml.ScalarNode || isNull(node) {
 		return nil, false
 	}
 	text := node.Value
-	switch f.Kind {
+	switch field.Kind {
 	case Bool:
 		return yes.MatchString(text), yes.MatchString(text) || no.MatchString(text)
 	case Int:
-		n, err := strconv.Atoi(text)
-		return n, integer.MatchString(text) && err == nil && n >= f.Min && n <= f.Max
+		number, err := strconv.Atoi(text)
+		return number, integer.MatchString(text) && err == nil && number >= field.Min && number <= field.Max
 	default:
-		return text, f.Match == nil || f.Match.MatchString(text)
+		return text, field.Match == nil || field.Match.MatchString(text)
 	}
 }
 
 // isNull só vale para vazio e "~": "null" é texto.
 func isNull(node *yaml.Node) bool {
-	return node.Kind == yaml.ScalarNode && node.ShortTag() == "!!null" && (node.Value == "" || node.Value == "~")
+	isBlank := node.Value == "" || node.Value == "~"
+	return node.Kind == yaml.ScalarNode && node.ShortTag() == "!!null" && isBlank
 }
 
 // show é o valor recusado, como aparece no aviso.

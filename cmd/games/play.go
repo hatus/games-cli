@@ -11,19 +11,20 @@ import (
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/score"
+	"github.com/hatus/games-cli/internal/sound"
 	"github.com/hatus/games-cli/internal/ui"
 )
 
 // play é o `games <nome>`.
 func (a *app) play(name string) int {
-	g, ok := a.games.find(name)
+	found, ok := a.games.find(name)
 	if !ok {
 		return a.unknownGame(name)
 	}
 	return a.onScreen(func(screen tcell.Screen) {
 		store := a.openStore()
 		defer func() { _ = store.Close() }()
-		a.playGame(g, store, screen)
+		a.playGame(found, store, screen)
 	})
 }
 
@@ -34,7 +35,7 @@ func (a *app) size(args []string) int {
 	if len(args) != 3 {
 		return a.fail(2, usage)
 	}
-	g, ok := a.games.find(args[0])
+	found, ok := a.games.find(args[0])
 	if !ok {
 		return a.unknownGame(args[0])
 	}
@@ -43,19 +44,19 @@ func (a *app) size(args []string) int {
 	if !okCols || !okRows {
 		return a.fail(2, usage)
 	}
-	if g.Size != nil {
-		cfg := a.loadConfig(g)
+	if found.Size != nil {
+		cfg := a.loadConfig(found)
 		a.flushWarnings()
-		cols, rows = g.Size(cfg, cols, rows)
+		cols, rows = found.Size(cfg, cols, rows)
 	}
 	a.out(strconv.Itoa(cols) + " " + strconv.Itoa(rows) + "\n")
 	return 0
 }
 
 // parseDimension lê um número de colunas ou linhas; false se não for positivo.
-func parseDimension(s string) (int, bool) {
-	n, err := strconv.Atoi(s)
-	return n, err == nil && n > 0
+func parseDimension(text string) (int, bool) {
+	number, err := strconv.Atoi(text)
+	return number, err == nil && number > 0
 }
 
 // menu é o `games` sem argumentos: escolhe um jogo, joga, e volta ao menu.
@@ -83,19 +84,20 @@ func (a *app) menu() int {
 // pega a descrição.
 func (a *app) menuItems(store *score.Store) []ui.Item {
 	items := make([]ui.Item, len(a.games))
-	for i, g := range a.games {
-		items[i] = ui.Item{Label: g.Name, Detail: g.Description}
-		if best, ok := store.Best(g.Name); ok {
-			items[i].Detail = "recorde " + strconv.Itoa(best) + " · " + g.Description
+	for i, entry := range a.games {
+		items[i] = ui.Item{Label: entry.Name, Detail: entry.Description}
+		// sem recorde legível, o menu só não mostra o número
+		if best, ok, err := store.Best(entry.Name); ok && err == nil {
+			items[i].Detail = "recorde " + strconv.Itoa(best) + " · " + entry.Description
 		}
 	}
 	return items
 }
 
-// onScreen abre o terminal em modo de jogo, roda fn, e só então fecha a tela e
-// escreve os avisos: com a tela aberta eles se perderiam. Fecha também se fn
+// onScreen abre o terminal em modo de jogo, roda action, e só então fecha a tela e
+// escreve os avisos: com a tela aberta eles se perderiam. Fecha também se action
 // entrar em pânico. Devolve o código de saída.
-func (a *app) onScreen(fn func(screen tcell.Screen)) int {
+func (a *app) onScreen(action func(screen tcell.Screen)) int {
 	if !a.isTTY() {
 		return a.fail(1, "precisa de um terminal (tty)")
 	}
@@ -107,7 +109,7 @@ func (a *app) onScreen(fn func(screen tcell.Screen)) int {
 		screen.Fini()
 		a.flushWarnings()
 	}()
-	fn(screen)
+	action(screen)
 	if a.ctx.Err() != nil {
 		return a.signalCode()
 	}
@@ -135,18 +137,18 @@ func (a *app) openStore() *score.Store {
 }
 
 // playGame joga uma partida; true se a tela fechou no meio dela.
-func (a *app) playGame(g game.Game, store *score.Store, screen tcell.Screen) (gone bool) {
-	return g.Play(a.ctx, screen, game.Env{
-		Config: a.loadConfig(g), Store: store, Warn: a.warn,
+func (a *app) playGame(selected game.Game, store *score.Store, screen tcell.Screen) (gone bool) {
+	return selected.Play(a.ctx, screen, game.Env{
+		Config: a.loadConfig(selected), Store: store, Warn: a.warn, SoundDir: sound.Dir(),
 		SaveConfig: func(changes config.Values) error {
-			return config.Save(config.Dir(), g.Name, g.Schema, changes)
+			return config.Save(config.Dir(), selected.Name, selected.Schema, changes)
 		},
 	})
 }
 
 // loadConfig lê a config do jogo; os problemas dela viram avisos.
-func (a *app) loadConfig(g game.Game) config.Values {
-	cfg, warnings := config.Load(config.Dir(), g.Name, g.Schema)
+func (a *app) loadConfig(selected game.Game) config.Values {
+	cfg, warnings := config.Load(config.Dir(), selected.Name, selected.Schema)
 	a.warnings = append(a.warnings, warnings...)
 	return cfg
 }
@@ -154,20 +156,20 @@ func (a *app) loadConfig(g game.Game) config.Values {
 // choose mostra o menu e devolve o item escolhido; false se a pessoa desistiu
 // (q, Ctrl+C, Esc), o terminal sumiu ou ctx foi cancelado.
 func choose(ctx context.Context, screen tcell.Screen, title string, items []ui.Item, selected int) (int, bool) {
-	c := canvas.New(screen)
+	target := canvas.New(screen)
 	for {
-		c.Clear()
-		ui.Menu(c, title, items, selected)
+		target.Clear()
+		ui.Menu(target, title, items, selected)
 		screen.Show()
 		select {
 		case <-ctx.Done():
 			return 0, false
-		case ev := <-screen.EventQ():
-			if _, ok := ev.(*tcell.EventResize); ok {
+		case event := <-screen.EventQ():
+			if _, ok := event.(*tcell.EventResize); ok {
 				screen.Sync()
 				continue
 			}
-			translated, ok := input.Translate(ev)
+			translated, ok := input.Translate(event)
 			if !ok {
 				continue
 			}

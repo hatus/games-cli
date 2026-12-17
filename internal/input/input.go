@@ -73,48 +73,48 @@ var runes = map[rune]Kind{
 	'c': Settings, 'C': Settings,
 }
 
-// Translate diz que evento do jogo é ev; falso quando o jogo o ignora. Um ev
+// Translate diz que evento do jogo é event; falso quando o jogo o ignora. Um event
 // nil é o canal de eventos fechado.
-func Translate(ev tcell.Event) (Event, bool) {
-	switch ev := ev.(type) {
+func Translate(event tcell.Event) (Event, bool) {
+	switch typed := event.(type) {
 	case nil, *tcell.EventError:
 		return Event{Kind: EOF}, true
 	case *tcell.EventFocus:
-		if ev.Focused {
+		if typed.Focused {
 			return Event{Kind: FocusIn}, true
 		}
 		return Event{Kind: FocusOut}, true
 	case *tcell.EventKey:
-		return key(ev)
+		return key(typed)
 	}
 	return Event{}, false
 }
 
-func key(ev *tcell.EventKey) (Event, bool) {
-	if !ev.Pressed() {
+func key(event *tcell.EventKey) (Event, bool) {
+	if !event.Pressed() {
 		return Event{}, false
 	}
-	if ev.Key() != tcell.KeyRune {
-		kind, ok := keys[ev.Key()]
+	if event.Key() != tcell.KeyRune {
+		kind, ok := keys[event.Key()]
 		return Event{Kind: kind}, ok
 	}
-	text := []rune(ev.Str())
+	text := []rune(event.Str())
 	if len(text) != 1 {
 		return Event{}, false
 	}
-	r := text[0]
+	char := text[0]
 	// o Ctrl+C também chega como letra quando há outro modificador junto
-	if ev.Modifiers()&tcell.ModCtrl != 0 {
-		if r == 'c' || r == 'C' {
+	if event.Modifiers()&tcell.ModCtrl != 0 {
+		if char == 'c' || char == 'C' {
 			return Event{Kind: Interrupt}, true
 		}
 		return Event{}, false
 	}
-	if kind, ok := runes[r]; ok {
+	if kind, ok := runes[char]; ok {
 		return Event{Kind: kind}, true
 	}
-	if r > ' ' && r <= '~' {
-		return Event{Kind: Char, Rune: r}, true
+	if char > ' ' && char <= '~' {
+		return Event{Kind: Char, Rune: char}, true
 	}
 	return Event{}, false
 }

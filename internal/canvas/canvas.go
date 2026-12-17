@@ -60,8 +60,8 @@ func (c Canvas) Wide(x, y int, glyph string, style tcell.Style) {
 
 // Text escreve um caractere por coluna, a partir de x.
 func (c Canvas) Text(x, y int, text string, style tcell.Style) {
-	for _, r := range text {
-		c.Put(x, y, string(r), style)
+	for _, char := range text {
+		c.Put(x, y, string(char), style)
 		x++
 	}
 }

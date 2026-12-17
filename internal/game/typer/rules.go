@@ -23,23 +23,23 @@ type test struct {
 	words   []word
 	current int
 	list    []string
-	rand    func(n int) int
+	rand    func(bound int) int
 	limit   int // palavras do teste; 0 no modo tempo
 	last    int // índice em list da última sorteada
 	keys    int // teclas digitadas, apagadas inclusive
 	hits    int // das quais certas
 }
 
-func newTest(list []string, limit int, rand func(n int) int) *test {
-	t := &test{list: list, rand: rand, limit: limit, last: -1}
-	n := limit
-	if n == 0 {
-		n = ahead
+func newTest(list []string, limit int, rand func(bound int) int) *test {
+	created := &test{list: list, rand: rand, limit: limit, last: -1}
+	count := limit
+	if count == 0 {
+		count = ahead
 	}
-	for range n {
-		t.add()
+	for range count {
+		created.add()
 	}
-	return t
+	return created
 }
 
 // add sorteia uma palavra diferente da anterior.
@@ -59,38 +59,39 @@ func (t *test) done() bool {
 	if t.limit == 0 {
 		return false
 	}
-	return t.current >= t.limit || t.current == t.limit-1 && t.words[t.current].correct()
+	isLastWordRight := t.current == t.limit-1 && t.words[t.current].correct()
+	return t.current >= t.limit || isLastWordRight
 }
 
 // typeRune digita um caractere; o espaço passa à palavra seguinte.
-func (t *test) typeRune(r rune) {
+func (t *test) typeRune(letter rune) {
 	if t.done() {
 		return
 	}
-	w := &t.words[t.current]
-	if r == ' ' {
+	word := &t.words[t.current]
+	if letter == ' ' {
 		t.space()
 		return
 	}
-	if len(w.typed) >= len(w.target)+maxExtra {
+	if len(word.typed) >= len(word.target)+maxExtra {
 		return
 	}
 	t.keys++
-	if n := len(w.typed); n < len(w.target) && w.target[n] == r {
+	if position := len(word.typed); position < len(word.target) && word.target[position] == letter {
 		t.hits++
 	}
-	w.typed = append(w.typed, r)
+	word.typed = append(word.typed, letter)
 }
 
 // space vai à próxima palavra. Sem nada digitado, é ignorado; antes do fim da
 // palavra, conta como erro.
 func (t *test) space() {
-	w := t.words[t.current]
-	if len(w.typed) == 0 {
+	word := t.words[t.current]
+	if len(word.typed) == 0 {
 		return
 	}
 	t.keys++
-	if len(w.typed) >= len(w.target) {
+	if len(word.typed) >= len(word.target) {
 		t.hits++
 	}
 	t.current++
@@ -106,8 +107,8 @@ func (t *test) backspace() {
 	if t.done() {
 		return
 	}
-	if w := &t.words[t.current]; len(w.typed) > 0 {
-		w.typed = w.typed[:len(w.typed)-1]
+	if word := &t.words[t.current]; len(word.typed) > 0 {
+		word.typed = word.typed[:len(word.typed)-1]
 	}
 }
 
@@ -121,19 +122,19 @@ func (t *test) deleteWord() {
 // letters conta as letras certas, erradas, a mais e as que faltaram nas palavras
 // já deixadas para trás.
 func (t *test) letters() (correct, wrong, extra, missed int) {
-	for i, w := range t.words[:min(t.current+1, len(t.words))] {
-		for n, r := range w.typed {
+	for i, word := range t.words[:min(t.current+1, len(t.words))] {
+		for position, letter := range word.typed {
 			switch {
-			case n >= len(w.target):
+			case position >= len(word.target):
 				extra++
-			case w.target[n] == r:
+			case word.target[position] == letter:
 				correct++
 			default:
 				wrong++
 			}
 		}
 		if i < t.current {
-			missed += max(len(w.target)-len(w.typed), 0)
+			missed += max(len(word.target)-len(word.typed), 0)
 		}
 	}
 	return correct, wrong, extra, missed
@@ -142,9 +143,9 @@ func (t *test) letters() (correct, wrong, extra, missed int) {
 // wordCount conta as palavras certas e as erradas. A em andamento só entra
 // quando já está certa.
 func (t *test) wordCount() (correct, wrong int) {
-	for i, w := range t.words[:min(t.current+1, len(t.words))] {
+	for i, word := range t.words[:min(t.current+1, len(t.words))] {
 		switch {
-		case w.correct():
+		case word.correct():
 			correct++
 		case i < t.current:
 			wrong++
@@ -160,14 +161,14 @@ func (t *test) wordCount() (correct, wrong int) {
 // certo da palavra em andamento. Nas brutas, tudo o que está digitado.
 func (t *test) stats(elapsed time.Duration) (wpm, raw, accuracy int) {
 	var net, all int
-	for i, w := range t.words[:min(t.current+1, len(t.words))] {
-		size := len(w.typed)
+	for i, word := range t.words[:min(t.current+1, len(t.words))] {
+		size := len(word.typed)
 		if i < t.current {
 			size++ // o espaço
 		}
 		all += size
-		partial := i == t.current && len(w.typed) <= len(w.target) && slices.Equal(w.typed, w.target[:len(w.typed)])
-		if w.correct() || partial {
+		isPartial := i == t.current && len(word.typed) <= len(word.target) && slices.Equal(word.typed, word.target[:len(word.typed)])
+		if word.correct() || isPartial {
 			net += size
 		}
 	}

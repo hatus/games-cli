@@ -25,33 +25,33 @@ var typingKeys = map[tcell.Key]Kind{
 // o espaço e os acentuados, vem como Char; não há atalho de letra. Um caractere
 // que o terminal manda em mais de uma runa (letra e acento combinante) é
 // ignorado.
-func Typing(ev tcell.Event) (Event, bool) {
-	switch ev := ev.(type) {
+func Typing(event tcell.Event) (Event, bool) {
+	switch typed := event.(type) {
 	case *tcell.EventPaste:
-		if ev.Start() {
+		if typed.Start() {
 			return Event{Kind: PasteStart}, true
 		}
 		return Event{Kind: PasteEnd}, true
 	case *tcell.EventKey:
-		return typingKey(ev)
+		return typingKey(typed)
 	}
-	return Translate(ev) // foco e fim da tela
+	return Translate(event) // foco e fim da tela
 }
 
-func typingKey(ev *tcell.EventKey) (Event, bool) {
-	if !ev.Pressed() {
+func typingKey(event *tcell.EventKey) (Event, bool) {
+	if !event.Pressed() {
 		return Event{}, false
 	}
-	if ev.Key() != tcell.KeyRune {
-		kind, ok := typingKeys[ev.Key()]
+	if event.Key() != tcell.KeyRune {
+		kind, ok := typingKeys[event.Key()]
 		return Event{Kind: kind}, ok
 	}
-	text := []rune(ev.Str())
+	text := []rune(event.Str())
 	if len(text) != 1 || !unicode.IsPrint(text[0]) {
 		return Event{}, false
 	}
 	// com modificador a letra é atalho, não texto
-	if ev.Modifiers()&tcell.ModCtrl != 0 {
+	if event.Modifiers()&tcell.ModCtrl != 0 {
 		switch unicode.ToLower(text[0]) {
 		case 'c':
 			return Event{Kind: Interrupt}, true
@@ -62,7 +62,7 @@ func typingKey(ev *tcell.EventKey) (Event, bool) {
 		}
 		return Event{}, false
 	}
-	if ev.Modifiers()&tcell.ModAlt != 0 {
+	if event.Modifiers()&tcell.ModAlt != 0 {
 		return Event{}, false
 	}
 	return Event{Kind: Char, Rune: text[0]}, true

@@ -11,13 +11,13 @@ import (
 
 // rows são as linhas da tela como texto; a segunda coluna de um glifo largo
 // (🍎, 👑) não conta.
-func rows(c canvas.Canvas) []string {
-	cols, height := c.Size()
+func rows(target canvas.Canvas) []string {
+	cols, height := target.Size()
 	lines := make([]string, height)
 	for y := range height {
 		var line strings.Builder
 		for x := 0; x < cols; x++ {
-			glyph, _, width := c.At(x, y)
+			glyph, _, width := target.At(x, y)
 			line.WriteString(glyph)
 			if width == 2 {
 				x++
@@ -29,12 +29,12 @@ func rows(c canvas.Canvas) []string {
 }
 
 // drawn desenha g numa tela de cols x rows.
-func drawn(t *testing.T, g *Game, top []Top, cols, rowCount int) []string {
+func drawn(t *testing.T, game *Game, top []Top, cols, rowCount int) []string {
 	t.Helper()
 	_, screen := screentest.New(t, cols, rowCount)
-	c := canvas.New(screen)
-	drawGame(c, g, top)
-	return rows(c)
+	target := canvas.New(screen)
+	drawGame(target, game, top)
+	return rows(target)
 }
 
 // column é a posição de sub em line, em caracteres.
@@ -53,9 +53,9 @@ func withLines(lines []string, match string) []string {
 }
 
 func TestDrawPanel(t *testing.T) {
-	g := newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
-	g.fruits = 20
-	all := strings.Join(drawn(t, g, nil, 80, 24), "\n")
+	game := newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
+	game.fruits = 20
+	all := strings.Join(drawn(t, game, nil, 80, 24), "\n")
 	for _, want := range []string{"Nível 3", "├", "Top 10", "? atalhos", "Recordes indisponíveis", "🍎", " ·"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("o painel não tem %q", want)
@@ -66,15 +66,15 @@ func TestDrawPanel(t *testing.T) {
 			t.Errorf("o painel não deveria ter %q", unwanted)
 		}
 	}
-	if got := drawn(t, g, []Top{}, 80, 24); !strings.Contains(strings.Join(got, "\n"), "Sem recordes") {
+	if got := drawn(t, game, []Top{}, 80, 24); !strings.Contains(strings.Join(got, "\n"), "Sem recordes") {
 		t.Error("ranking vazio não diz 'Sem recordes'")
 	}
 }
 
 func TestDrawTop(t *testing.T) {
-	g := newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
+	game := newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
 	top := []Top{{20, "15/01/26 16:20"}, {1000, "16/01/26 16:20"}}
-	ranked := withLines(drawn(t, g, top, 80, 24), "/01/26")
+	ranked := withLines(drawn(t, game, top, 80, 24), "/01/26")
 	if len(ranked) != 2 {
 		t.Fatalf("%d linhas de ranking, esperava 2", len(ranked))
 	}
@@ -97,7 +97,7 @@ func TestDrawTop(t *testing.T) {
 }
 
 func TestDrawTopEdges(t *testing.T) {
-	g := newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
+	game := newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
 	for _, tc := range []struct {
 		name string
 		top  []Top
@@ -107,7 +107,7 @@ func TestDrawTopEdges(t *testing.T) {
 		{"mais de seis dígitos", []Top{{1234567, "15/01/26 16:20"}}, "1. 12345…👑 15/01/26 16:20 │"},
 		{"sem data", []Top{{3, ""}}, "1. 3 👑"},
 	} {
-		if all := strings.Join(drawn(t, g, tc.top, 80, 24), "\n"); !strings.Contains(all, tc.want) {
+		if all := strings.Join(drawn(t, game, tc.top, 80, 24), "\n"); !strings.Contains(all, tc.want) {
 			t.Errorf("%s: não achei %q em\n%s", tc.name, tc.want, all)
 		}
 	}
@@ -115,8 +115,8 @@ func TestDrawTopEdges(t *testing.T) {
 	for i := range full {
 		full[i] = Top{100 - i, "15/01/26 16:20"}
 	}
-	g = newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
-	lines := drawn(t, g, full, 80, 24)
+	game = newGame(func(o *Options) { o.Width, o.Height = 10, 20 })
+	lines := drawn(t, game, full, 80, 24)
 	if got := len(withLines(lines, "15/01/26")); got != topRows {
 		t.Errorf("%d linhas de ranking em 80x24, esperava %d", got, topRows)
 	}
@@ -126,9 +126,9 @@ func TestDrawTopEdges(t *testing.T) {
 }
 
 func TestDrawBigScore(t *testing.T) {
-	g := newGame(func(o *Options) { o.Width, o.Height = 10, 16 })
-	g.score = 2
-	lines := drawn(t, g, []Top{}, 80, 24)
+	game := newGame(func(o *Options) { o.Width, o.Height = 10, 16 })
+	game.score = 2
+	lines := drawn(t, game, []Top{}, 80, 24)
 	boardY := (24-20)/2 + 1
 	scoreX := 14 + 21 + 1 + (29-3)/2
 	var glyphs []string
@@ -148,16 +148,16 @@ func TestDrawBigScore(t *testing.T) {
 	if !strings.Contains(lines[boardY+8], "x🍎 0 │") {
 		t.Errorf("o contador de frutas começa em zero: %q", lines[boardY+8])
 	}
-	g.fruits = 10
-	if got := drawn(t, g, []Top{}, 80, 24)[boardY+8]; !strings.Contains(got, "x🍎 10 │") {
+	game.fruits = 10
+	if got := drawn(t, game, []Top{}, 80, 24)[boardY+8]; !strings.Contains(got, "x🍎 10 │") {
 		t.Errorf("o contador acompanha as frutas: %q", got)
 	}
 }
 
 func TestDrawNarrow(t *testing.T) {
-	g := newGame()
-	g.score, g.fruits = 150, 100
-	lines := drawn(t, g, nil, 22, 12)
+	game := newGame()
+	game.score, game.fruits = 150, 100
+	lines := drawn(t, game, nil, 22, 12)
 	if len(withLines(lines, "Nível 11  150")) != 1 {
 		t.Errorf("nível e pontos separados no layout estreito:\n%s", strings.Join(lines, "\n"))
 	}
@@ -170,9 +170,9 @@ func TestDrawNarrow(t *testing.T) {
 }
 
 func TestDrawBoard(t *testing.T) {
-	g := newGame(func(o *Options) { o.Width, o.Height = 10, 8 })
-	lines := drawn(t, g, nil, 22, 12)
-	head := g.Body()[0]
+	game := newGame(func(o *Options) { o.Width, o.Height = 10, 8 })
+	lines := drawn(t, game, nil, 22, 12)
+	head := game.Body()[0]
 	boardY := 1 // a tela de 12 linhas é do tamanho do tabuleiro: só o cabeçalho acima
 	got := []rune(lines[boardY+1+head.Y])[1+2*head.X : 1+2*head.X+2]
 	if string(got) != "██" {

@@ -128,22 +128,22 @@ func readTarget(path string) (target string, mode fs.FileMode, data []byte, err 
 }
 
 // scalar é o nó YAML do valor de uma chave.
-func scalar(f Field, value any) (*yaml.Node, error) {
+func scalar(field Field, value any) (*yaml.Node, error) {
 	node := &yaml.Node{Kind: yaml.ScalarNode}
 	ok := false
-	switch v := value.(type) {
+	switch typed := value.(type) {
 	case bool:
-		node.Tag, node.Value, ok = "!!bool", strconv.FormatBool(v), f.Kind == Bool
+		node.Tag, node.Value, ok = "!!bool", strconv.FormatBool(typed), field.Kind == Bool
 	case int:
-		node.Tag, node.Value, ok = "!!int", strconv.Itoa(v), f.Kind == Int
+		node.Tag, node.Value, ok = "!!int", strconv.Itoa(typed), field.Kind == Int
 	case string:
-		node.Tag, node.Value, ok = "!!str", v, f.Kind == String
+		node.Tag, node.Value, ok = "!!str", typed, field.Kind == String
 	}
 	if !ok {
-		return nil, fmt.Errorf("tipo errado em '%s'", f.Key)
+		return nil, fmt.Errorf("tipo errado em '%s'", field.Key)
 	}
-	if _, valid := parse(f, node); !valid {
-		return nil, fmt.Errorf("valor inválido em '%s' (%s)", f.Key, node.Value)
+	if _, valid := parse(field, node); !valid {
+		return nil, fmt.Errorf("valor inválido em '%s' (%s)", field.Key, node.Value)
 	}
 	return node, nil
 }
@@ -189,10 +189,10 @@ func patch(data []byte, root *yaml.Node, nodes map[string]*yaml.Node) (out []byt
 		edits = append(edits, edit{start, end, strings.TrimSuffix(string(text), "\n")})
 	}
 	// do fim para o começo, para as posições anteriores continuarem valendo
-	slices.SortFunc(edits, func(a, b edit) int { return cmp.Compare(b.start, a.start) })
+	slices.SortFunc(edits, func(left, right edit) int { return cmp.Compare(right.start, left.start) })
 	out = slices.Clone(data)
-	for _, e := range edits {
-		out = slices.Concat(out[:e.start], []byte(e.text), out[e.end:])
+	for _, change := range edits {
+		out = slices.Concat(out[:change.start], []byte(change.text), out[change.end:])
 	}
 	return out, true
 }
@@ -257,7 +257,7 @@ func rewrite(data []byte, doc, root *yaml.Node, nodes map[string]*yaml.Node) ([]
 		old := doc.Content[0]
 		root.HeadComment = strings.Join(slices.DeleteFunc(
 			[]string{old.HeadComment, old.LineComment, old.FootComment},
-			func(c string) bool { return c == "" }), "\n")
+			func(chunk string) bool { return chunk == "" }), "\n")
 		doc.Content[0] = root
 	case empty:
 		// arquivo vazio ou só com comentários: eles ficam, as chaves vão depois
@@ -314,12 +314,12 @@ func set(mapping *yaml.Node, path []string, value *yaml.Node) {
 // outras, o de antes.
 func verify(before, after []byte, schema []Field, changes Values) error {
 	read := func(data []byte) (Values, error) {
-		l := newLoader(schema)
+		builder := newLoader(schema)
 		_, root, err := parseDocument(data)
 		if root != nil {
-			l.merge(root, "")
+			builder.merge(root, "")
 		}
-		return l.values, err
+		return builder.values, err
 	}
 	want, err := read(before)
 	if err != nil {

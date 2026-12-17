@@ -115,14 +115,14 @@ func TestLoad(t *testing.T) {
 		},
 		{name: "arquivo só com comentário", files: map[string]string{"x.yaml": "# nada\n"}, want: defaults},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got, warnings := load(t, c.files)
-			if !maps.Equal(got, c.want) {
-				t.Errorf("config: %v, esperava %v", got, c.want)
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			got, warnings := load(t, testCase.files)
+			if !maps.Equal(got, testCase.want) {
+				t.Errorf("config: %v, esperava %v", got, testCase.want)
 			}
-			if !slices.Equal(warnings, c.warnings) {
-				t.Errorf("avisos:\n%q\nesperava:\n%q", warnings, c.warnings)
+			if !slices.Equal(warnings, testCase.warnings) {
+				t.Errorf("avisos:\n%q\nesperava:\n%q", warnings, testCase.warnings)
 			}
 		})
 	}
