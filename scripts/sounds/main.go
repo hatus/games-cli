@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -31,6 +32,22 @@ const (
 	eatLevel  = 24000
 )
 
+// A subida de nível: uma cascata de "blups" que termina num acorde.
+const (
+	cascadeStepMillis = 45 // entre o começo de um "blup" e o do seguinte
+	cascadeMillis     = 70
+	cascadeLevel      = 18000
+	cascadeRise       = 4 // o "blup" termina nesse múltiplo da frequência inicial
+	chordAtMillis     = 240
+	chordMillis       = 420
+	chordLevel        = 6500 // por nota
+)
+
+var (
+	cascadeFreqs = []int{300, 375, 450, 600, 750}
+	chordFreqs   = []int{1047, 1319, 1568, 2093}
+)
+
 const (
 	glideAttack  = sampleRate * 2 / 1000
 	glideRelease = sampleRate * 6 / 1000
@@ -39,6 +56,12 @@ const (
 // glide é um tom triangular que desliza de from a to Hz enquanto some; decay é o
 // expoente do sumiço (1 é linear).
 type glide struct{ from, to, millis, level, decay int }
+
+// layer é um trecho que começa em atMillis dentro de um som.
+type layer struct {
+	atMillis int
+	samples  []int16
+}
 
 // ratio multiplica as frequências do "blup".
 type ratio struct{ num, den int }
@@ -63,7 +86,6 @@ type effect struct {
 
 func effects() map[sound.Effect]effect {
 	return map[sound.Effect]effect{
-		sound.LevelUp:  {square, []note{{523, 70}, {659, 70}, {784, 70}, {1047, 150}}},
 		sound.Died:     {triangle, []note{{392, 110}, {311, 110}, {247, 110}, {196, 260}}},
 		sound.Record:   {square, []note{{523, 80}, {659, 80}, {784, 80}, {1047, 140}, {0, 50}, {784, 80}, {1047, 260}}},
 		sound.Finished: {triangle, []note{{784, 100}, {523, 220}}},
@@ -100,7 +122,7 @@ func write(dir string) error {
 
 // render são as amostras de todos os sons.
 func render() map[sound.Effect][]int16 {
-	rendered := map[sound.Effect][]int16{}
+	rendered := map[sound.Effect][]int16{sound.LevelUp: levelUp()}
 	for name, sfx := range effects() {
 		rendered[name] = synthesize(sfx)
 	}
@@ -115,6 +137,19 @@ func bubble(step ratio) []int16 {
 	return glide{from: from, to: to, millis: eatMillis, level: eatLevel, decay: 2}.samples()
 }
 
+func levelUp() []int16 {
+	var layers []layer
+	for i, freq := range cascadeFreqs {
+		drop := glide{from: freq, to: freq * cascadeRise, millis: cascadeMillis, level: cascadeLevel, decay: 2}
+		layers = append(layers, layer{i * cascadeStepMillis, drop.samples()})
+	}
+	for _, freq := range chordFreqs {
+		tone := glide{from: freq, to: freq, millis: chordMillis, level: chordLevel, decay: 1}
+		layers = append(layers, layer{chordAtMillis, tone.samples()})
+	}
+	return mix(layers)
+}
+
 func (g glide) samples() []int16 {
 	samples := make([]int16, sampleRate*g.millis/1000)
 	total, phase := len(samples), 0
@@ -127,6 +162,25 @@ func (g glide) samples() []int16 {
 		value := triangleWave(phase, g.level) * left / whole
 		gain := envelope(i, total, glideAttack, glideRelease)
 		samples[i] = int16(value * gain / glideRelease) //nolint:gosec // |value| <= g.level
+	}
+	return samples
+}
+
+// mix soma os trechos, cortando o que passar do limite de 16 bits.
+func mix(layers []layer) []int16 {
+	var sum []int
+	for _, part := range layers {
+		start := sampleRate * part.atMillis / 1000
+		if end := start + len(part.samples); end > len(sum) {
+			sum = append(sum, make([]int, end-len(sum))...)
+		}
+		for i, value := range part.samples {
+			sum[start+i] += int(value)
+		}
+	}
+	samples := make([]int16, len(sum))
+	for i, value := range sum {
+		samples[i] = int16(max(math.MinInt16, min(math.MaxInt16, value))) //nolint:gosec // limitado acima
 	}
 	return samples
 }
