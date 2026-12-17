@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/hatus/games-cli/compare/v0.4.0...v0.5.0) (2026-12-17)
+
+
+### Funcionalidades
+
+* **sound:** adiciona efeitos sonoros ao snake e ao typer ([989579b](https://github.com/hatus/games-cli/commit/989579bf380a74f4781f459621dc11ac2316a0a2))
+
 ## [0.4.0](https://github.com/hatus/games-cli/compare/v0.3.0...v0.4.0) (2026-12-11)
 
 
