@@ -161,6 +161,9 @@ func (g *Game) Direction() Direction { return g.dir }
 // Level começa em 1 e sobe a cada Levels.Fruits frutas, sem teto.
 func (g *Game) Level() int { return 1 + g.fruits/max(g.levels.Fruits, 1) }
 
+// FruitsInLevel são as frutas comidas no nível atual: 0 logo que ele muda.
+func (g *Game) FruitsInLevel() int { return g.fruits % max(g.levels.Fruits, 1) }
+
 // Speed são os passos por segundo agora. Max abaixo de Start fica no Start.
 func (g *Game) Speed() int {
 	speed := g.speed.Start + (g.Level()-1)*g.levels.SpeedStep

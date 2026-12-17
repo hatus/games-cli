@@ -136,6 +136,7 @@ subindo. Tudo ajustável em `snake.yaml` (`levels.fruits`, `levels.speed_step`,
 
 O jogo toca um som ao comer uma fruta, ao subir de nível, ao bater o recorde e
 ao perder; a fruta que muda o nível e a partida recorde tocam só o som próprio.
+O som de comer sobe de tom a cada fruta e recomeça quando o nível muda.
 Veja [Sons](#sons).
 
 > [!TIP]

@@ -78,7 +78,7 @@ check "instalação limpa: cria games.yaml" test -f "$conf/games.yaml"
 check "instalação limpa: cria snake.yaml" test -f "$conf/snake.yaml"
 check "instalação limpa: não deixa arquivo temporário" test "$(find "$work/home/.local/bin" -type f | wc -l)" -eq 1
 
-check "instalação limpa: instala os sons" cmp -s "$repo/sounds/eat.wav" "$sounds/eat.wav"
+check "instalação limpa: instala os sons" cmp -s "$repo/sounds/eat1.wav" "$sounds/eat1.wav"
 
 # 2. repetição não muda nada
 inst "$work/rel1"
@@ -87,14 +87,14 @@ check "repetição: mantém a config" grep -q "mantido" "$work/out"
 
 # 3. atualização mantém a config editada
 echo "# minha" >>"$conf/snake.yaml"
-echo "velho" >"$sounds/eat.wav"
+echo "velho" >"$sounds/eat1.wav"
 echo "meu" >"$work/meu.wav"
 ln -sf "$work/meu.wav" "$sounds/died.wav"
 inst "$work/rel2"
 check "atualização: rc 0" test "$rc" -eq 0
 check "atualização: versão nova" test "$("$bin" --version)" = "games 0.0.2"
 check "atualização: config editada preservada" grep -q "^# minha" "$conf/snake.yaml"
-check "atualização: sobrescreve os sons" cmp -s "$repo/sounds/eat.wav" "$sounds/eat.wav"
+check "atualização: sobrescreve os sons" cmp -s "$repo/sounds/eat1.wav" "$sounds/eat1.wav"
 check "atualização: troca o symlink de um som" test ! -L "$sounds/died.wav"
 check "atualização: alvo do symlink intacto" test "$(cat "$work/meu.wav")" = "meu"
 
@@ -117,10 +117,10 @@ check "XDG_CONFIG_HOME: cria a config lá" test -f "$work/xdg/games-cli/games.ya
 # 5b. GAMES_CLI_SOUNDS e XDG_DATA_HOME mandam nos sons
 newhome
 inst "$work/rel1" XDG_DATA_HOME="$work/data"
-check "XDG_DATA_HOME: instala os sons lá" test -f "$work/data/games-cli/sounds/eat.wav"
+check "XDG_DATA_HOME: instala os sons lá" test -f "$work/data/games-cli/sounds/eat1.wav"
 newhome
 inst "$work/rel1" GAMES_CLI_SOUNDS="$work/sons"
-check "GAMES_CLI_SOUNDS: instala os sons lá" test -f "$work/sons/eat.wav"
+check "GAMES_CLI_SOUNDS: instala os sons lá" test -f "$work/sons/eat1.wav"
 
 # 6. symlink antigo é trocado, e o alvo dele fica intacto
 newhome

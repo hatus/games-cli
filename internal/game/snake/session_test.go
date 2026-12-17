@@ -419,7 +419,7 @@ func (f *fixture) die() {
 func TestSoundOnWin(t *testing.T) {
 	fixture := newFixture(t, options{})
 	fixture.session.over = &ui.Result{}
-	check(t, fixture.session.endEffect(Won), sound.Eat, "som da vitória")
+	check(t, fixture.session.endEffect(Won), sound.Eat(sound.EatSteps), "som da vitória")
 }
 
 func TestSoundByMoment(t *testing.T) {
@@ -429,7 +429,9 @@ func TestSoundByMoment(t *testing.T) {
 		play  func(*fixture)
 		want  sound.Effect
 	}{
-		{"fruta comum", func(*fixture) {}, (*fixture).eatOnce, sound.Eat},
+		{"primeira fruta", func(*fixture) {}, (*fixture).eatOnce, sound.Eat(1)},
+		{"quinta fruta do nível", func(f *fixture) { f.session.game.fruits = 4 }, (*fixture).eatOnce, sound.Eat(5)},
+		{"primeira fruta do nível 2", func(f *fixture) { f.session.game.fruits = 10 }, (*fixture).eatOnce, sound.Eat(1)},
 		{"fruta que muda o nível", func(f *fixture) { f.session.game.fruits = 9 }, (*fixture).eatOnce, sound.LevelUp},
 		{"fim batendo o recorde", func(f *fixture) {
 			f.session.best, f.session.hasBest = 4, true

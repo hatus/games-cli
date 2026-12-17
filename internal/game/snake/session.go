@@ -265,22 +265,23 @@ func (s *Session) step() {
 	}
 }
 
-// eatEffect é o som da fruta comida: a que muda o nível só toca o de nível.
+// eatEffect é o som da fruta comida: sobe de tom a cada fruta do nível, e a que
+// muda o nível só toca o de nível.
 func (s *Session) eatEffect(levelBefore int) sound.Effect {
 	if s.game.Level() > levelBefore {
 		return sound.LevelUp
 	}
-	return sound.Eat
+	return sound.Eat(s.game.FruitsInLevel())
 }
 
 // endEffect é o som do fim de jogo: o recorde vale mais que a vitória e a
-// derrota. A vitória toca o mesmo som da fruta.
+// derrota. A vitória toca o tom mais alto da fruta.
 func (s *Session) endEffect(result Result) sound.Effect {
 	switch {
 	case s.over.NewBest:
 		return sound.Record
 	case result == Won:
-		return sound.Eat
+		return sound.Eat(sound.EatSteps)
 	default:
 		return sound.Died
 	}

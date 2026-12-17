@@ -23,6 +23,29 @@ const (
 	triangleLevel  = 15000
 )
 
+// O "blup" de comer: uma triangular que sobe de eatFrom a eatTo Hz e some.
+const (
+	eatFrom   = 300
+	eatTo     = 1200
+	eatMillis = 90
+	eatLevel  = 24000
+)
+
+const (
+	glideAttack  = sampleRate * 2 / 1000
+	glideRelease = sampleRate * 6 / 1000
+)
+
+// glide é um tom triangular que desliza de from a to Hz enquanto some; decay é o
+// expoente do sumiço (1 é linear).
+type glide struct{ from, to, millis, level, decay int }
+
+// ratio multiplica as frequências do "blup".
+type ratio struct{ num, den int }
+
+// eatRatios sobem a escala, um tom por fruta seguida.
+var eatRatios = [sound.EatSteps]ratio{{1, 1}, {9, 8}, {5, 4}, {3, 2}, {5, 3}, {2, 1}, {9, 4}, {5, 2}, {3, 1}}
+
 type shape int
 
 const (
@@ -40,7 +63,6 @@ type effect struct {
 
 func effects() map[sound.Effect]effect {
 	return map[sound.Effect]effect{
-		sound.Eat:      {square, []note{{659, 35}, {988, 55}}},
 		sound.LevelUp:  {square, []note{{523, 70}, {659, 70}, {784, 70}, {1047, 150}}},
 		sound.Died:     {triangle, []note{{392, 110}, {311, 110}, {247, 110}, {196, 260}}},
 		sound.Record:   {square, []note{{523, 80}, {659, 80}, {784, 80}, {1047, 140}, {0, 50}, {784, 80}, {1047, 260}}},
@@ -63,8 +85,8 @@ func write(dir string) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
-	for name, sfx := range effects() {
-		data, err := encode(synthesize(sfx))
+	for name, samples := range render() {
+		data, err := encode(samples)
 		if err != nil {
 			return err
 		}
@@ -76,13 +98,46 @@ func write(dir string) error {
 	return nil
 }
 
+// render são as amostras de todos os sons.
+func render() map[sound.Effect][]int16 {
+	rendered := map[sound.Effect][]int16{}
+	for name, sfx := range effects() {
+		rendered[name] = synthesize(sfx)
+	}
+	for i, step := range eatRatios {
+		rendered[sound.Eat(i+1)] = bubble(step)
+	}
+	return rendered
+}
+
+func bubble(step ratio) []int16 {
+	from, to := eatFrom*step.num/step.den, eatTo*step.num/step.den
+	return glide{from: from, to: to, millis: eatMillis, level: eatLevel, decay: 2}.samples()
+}
+
+func (g glide) samples() []int16 {
+	samples := make([]int16, sampleRate*g.millis/1000)
+	total, phase := len(samples), 0
+	for i := range samples {
+		phase = (phase + g.from + (g.to-g.from)*i/total) % sampleRate
+		left, whole := 1, 1
+		for range g.decay {
+			left, whole = left*(total-i), whole*total
+		}
+		value := triangleWave(phase, g.level) * left / whole
+		gain := envelope(i, total, glideAttack, glideRelease)
+		samples[i] = int16(value * gain / glideRelease) //nolint:gosec // |value| <= g.level
+	}
+	return samples
+}
+
 func synthesize(sfx effect) []int16 {
 	var samples []int16
 	for _, tone := range sfx.notes {
 		total := sampleRate * tone.ms / 1000
 		for i := range total {
 			value := oscillate(sfx.shape, i*tone.freq%sampleRate)
-			samples = append(samples, int16(value*envelope(i, total)/releaseSamples)) //nolint:gosec // |value| <= triangleLevel
+			samples = append(samples, int16(value*envelope(i, total, attackSamples, releaseSamples)/releaseSamples)) //nolint:gosec // |value| <= triangleLevel
 		}
 	}
 	return samples
@@ -96,11 +151,7 @@ func oscillate(form shape, phase int) int {
 		return 0
 	}
 	if form == triangle {
-		rise := 4 * triangleLevel * phase / sampleRate
-		if rise > 2*triangleLevel {
-			rise = 4*triangleLevel - rise
-		}
-		return rise - triangleLevel
+		return triangleWave(phase, triangleLevel)
 	}
 	if phase < sampleRate/2 {
 		return squareLevel
@@ -108,10 +159,19 @@ func oscillate(form shape, phase int) int {
 	return -squareLevel
 }
 
-// envelope é o ganho da amostra i, de 0 a releaseSamples.
-func envelope(i, total int) int {
-	attack := i * releaseSamples / attackSamples
-	return min(attack, total-i, releaseSamples)
+// triangleWave é a onda triangular de amplitude level na fase phase.
+func triangleWave(phase, level int) int {
+	rise := 4 * level * phase / sampleRate
+	if rise > 2*level {
+		rise = 4*level - rise
+	}
+	return rise - level
+}
+
+// envelope é o ganho da amostra i, de 0 a release: sobe nas primeiras attack
+// amostras e desce nas últimas release.
+func envelope(i, total, attack, release int) int {
+	return min(i*release/attack, total-i, release)
 }
 
 // encode monta o arquivo WAV.

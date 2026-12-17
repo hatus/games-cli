@@ -98,7 +98,7 @@ func (r *rig) file(effect Effect) string { return filepath.Join(r.dir, string(ef
 
 func TestDisabled(t *testing.T) {
 	testRig := newRig(t, rigOptions{disabled: true})
-	testRig.player.Play(Eat)
+	testRig.player.Play(Eat(1))
 	if len(testRig.argvs) != 0 || testRig.bells != 0 {
 		t.Errorf("som desativado tocou: %v, %d sinos", testRig.argvs, testRig.bells)
 	}
@@ -122,7 +122,7 @@ func TestPlayerChoice(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			testRig := newRig(t, rigOptions{goos: tc.goos, installed: tc.installed})
-			testRig.player.Play(Eat)
+			testRig.player.Play(Eat(1))
 			testRig.player.Finish(time.Second)
 			if tc.want == nil {
 				if len(testRig.argvs) != 0 || testRig.bells != 1 {
@@ -130,7 +130,7 @@ func TestPlayerChoice(t *testing.T) {
 				}
 				return
 			}
-			want := append(slices.Clone(tc.want), testRig.file(Eat))
+			want := append(slices.Clone(tc.want), testRig.file(Eat(1)))
 			if len(testRig.argvs) != 1 || !slices.Equal(testRig.argvs[0], want) || testRig.bells != 0 {
 				t.Errorf("comando = %v, %d sinos; esperava %v", testRig.argvs, testRig.bells, want)
 			}
@@ -164,7 +164,7 @@ func TestBellWithoutFile(t *testing.T) {
 
 func TestSpawnFailureFallsBackToBell(t *testing.T) {
 	testRig := newRig(t, rigOptions{spawn: func() (process, error) { return nil, errors.New("sem player") }})
-	testRig.player.Play(Eat)
+	testRig.player.Play(Eat(1))
 	if testRig.bells != 1 || len(testRig.warnings) != 0 {
 		t.Errorf("%d sinos, avisos %v", testRig.bells, testRig.warnings)
 	}
@@ -172,8 +172,8 @@ func TestSpawnFailureFallsBackToBell(t *testing.T) {
 
 func TestWarnsOnce(t *testing.T) {
 	testRig := newRig(t, rigOptions{spawn: func() (process, error) { return finished(errors.New("exit status 1")), nil }})
-	testRig.player.Play(Eat)
-	testRig.player.Play(Eat)
+	testRig.player.Play(Eat(1))
+	testRig.player.Play(Eat(1))
 	testRig.player.Finish(time.Second)
 	if len(testRig.warnings) != 1 || testRig.warnings[0] != soundFailed {
 		t.Errorf("avisos = %v", testRig.warnings)
@@ -186,9 +186,9 @@ func TestWarnsOnce(t *testing.T) {
 // Um player que abre e falha (pw-play sem sessão de áudio) não é mais chamado.
 func TestBellAfterPlayerFailure(t *testing.T) {
 	testRig := newRig(t, rigOptions{spawn: func() (process, error) { return finished(errors.New("exit status 1")), nil }})
-	testRig.player.Play(Eat)
+	testRig.player.Play(Eat(1))
 	testRig.player.Finish(time.Second)
-	testRig.player.Play(Eat)
+	testRig.player.Play(Eat(1))
 	if len(testRig.argvs) != 1 || testRig.bells != 1 {
 		t.Errorf("depois da falha: %d chamadas ao player, %d sinos", len(testRig.argvs), testRig.bells)
 	}
@@ -197,7 +197,7 @@ func TestBellAfterPlayerFailure(t *testing.T) {
 func TestFinishTerminatesStuckProcess(t *testing.T) {
 	stuck := newFakeProcess(nil)
 	testRig := newRig(t, rigOptions{spawn: func() (process, error) { return stuck, nil }})
-	testRig.player.Play(Eat)
+	testRig.player.Play(Eat(1))
 	start := time.Now()
 	testRig.player.Finish(50 * time.Millisecond)
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
@@ -213,7 +213,7 @@ func TestFinishTerminatesStuckProcess(t *testing.T) {
 
 func TestReapsFinishedProcessOnNextPlay(t *testing.T) {
 	testRig := newRig(t, rigOptions{spawn: func() (process, error) { return finished(errors.New("exit status 1")), nil }})
-	testRig.player.Play(Eat)
+	testRig.player.Play(Eat(1))
 	deadline := time.Now().Add(time.Second)
 	for len(testRig.warnings) == 0 && time.Now().Before(deadline) {
 		testRig.player.reap()
@@ -221,6 +221,14 @@ func TestReapsFinishedProcessOnNextPlay(t *testing.T) {
 	}
 	if len(testRig.warnings) != 1 {
 		t.Errorf("aviso da falha recolhida: %v", testRig.warnings)
+	}
+}
+
+func TestEatStepStaysInRange(t *testing.T) {
+	for step, want := range map[int]Effect{0: "eat1", 1: "eat1", 5: "eat5", EatSteps: "eat9", 99: "eat9"} {
+		if got := Eat(step); got != want {
+			t.Errorf("Eat(%d) = %s, esperava %s", step, got, want)
+		}
 	}
 }
 
