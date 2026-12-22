@@ -263,8 +263,8 @@ func TestGameOverRecordsAndRestarts(t *testing.T) {
 		t.Error("abriu a ajuda no fim de jogo")
 	}
 	f.send(input.Restart)
-	if f.session.over != nil || f.session.game.Score() != 0 || f.session.best != 1 {
-		t.Errorf("recomeço: fim %v, %d pontos, recorde %d", f.session.over, f.session.game.Score(), f.session.best)
+	if f.session.over != nil || f.session.game.Score() != 0 || f.session.best.Points != 1 {
+		t.Errorf("recomeço: fim %v, %d pontos, recorde %d", f.session.over, f.session.game.Score(), f.session.best.Points)
 	}
 	f.losing()
 	f.send(input.Enter)
@@ -289,8 +289,8 @@ func TestRecordFromAnotherTerminalCounts(t *testing.T) {
 	}
 	f.losing()
 	f.send(input.Enter)
-	if f.session.over == nil || f.session.over.NewBest || f.session.best != 50 {
-		t.Errorf("fim %+v, recorde %d, quero 50 e nenhum recorde novo", f.session.over, f.session.best)
+	if f.session.over == nil || f.session.over.NewBest || f.session.best.Points != 50 {
+		t.Errorf("fim %+v, recorde %d, quero 50 e nenhum recorde novo", f.session.over, f.session.best.Points)
 	}
 }
 
@@ -371,7 +371,7 @@ func TestStoreFailureWarnsAndIsNotARecord(t *testing.T) {
 		t.Errorf("gravação falhou: recorde %v, avisos %v", f.session.over.NewBest, f.warnings)
 	}
 	f.send(input.Restart)
-	if !f.session.isBestUnknown || len(f.warnings) != 2 {
-		t.Errorf("leitura falhou: incerto %v, avisos %v", f.session.isBestUnknown, f.warnings)
+	if f.session.best.Err == nil || len(f.warnings) != 2 {
+		t.Errorf("leitura falhou: incerto %v, avisos %v", f.session.best.Err, f.warnings)
 	}
 }

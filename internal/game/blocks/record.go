@@ -4,17 +4,16 @@ import (
 	"maps"
 	"time"
 
+	"github.com/hatus/games-cli/internal/score"
 	"github.com/hatus/games-cli/internal/sound"
 	"github.com/hatus/games-cli/internal/ui"
 )
 
 // loadBest lê o recorde; se a leitura falha, avisa e deixa o recorde incerto.
 func (s *Session) loadBest() {
-	var err error
-	s.best, _, err = s.store.Best(gameName)
-	s.isBestUnknown = err != nil
-	if err != nil {
-		s.warn(err.Error())
+	s.best = score.NewBest(s.store.Best(gameName))
+	if s.best.Err != nil {
+		s.warn(s.best.Err.Error())
 	}
 }
 
@@ -38,16 +37,12 @@ func (s *Session) finish() {
 	over := ui.Result{Score: s.game.Score()}
 	if s.store != nil {
 		// relê antes de gravar: outro terminal pode ter batido o recorde nesse meio-tempo
-		best, _, err := s.store.Best(gameName)
-		s.isBestUnknown = err != nil
-		if err == nil {
-			s.best = best
-		}
+		s.best = score.NewBest(s.store.Best(gameName))
 		isRecorded := s.record(nil)
-		if isRecorded && err != nil { // se a gravação também falhou, ela já avisou
-			s.warn(err.Error())
+		if isRecorded && s.best.Err != nil { // se a gravação também falhou, ela já avisou
+			s.warn(s.best.Err.Error())
 		}
-		over.NewBest = isRecorded && !s.isBestUnknown && over.Score > s.best
+		over.NewBest = isRecorded && s.best.IsBeatenBy(over.Score)
 	}
 	s.over = &over
 	if over.NewBest {

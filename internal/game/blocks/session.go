@@ -58,8 +58,7 @@ type Session struct {
 	over   *ui.Result // não nulo no fim de jogo
 	modal  modal
 
-	best          int  // 0 se não há partidas
-	isBestUnknown bool // a leitura do recorde falhou: nenhuma partida pode se dizer recorde
+	best score.Best
 
 	played     time.Duration // tempo jogado até countedAt
 	countedAt  time.Time

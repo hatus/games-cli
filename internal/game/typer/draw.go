@@ -44,8 +44,8 @@ func (s *Session) Draw() {
 		s.center(top, s.status(), tui.Title)
 	} else {
 		s.drawOptions(top)
-		if s.hasBest {
-			s.center(top+1, fmt.Sprintf("recorde %d ppm", s.best), tui.Dim)
+		if s.best.Exists {
+			s.center(top+1, fmt.Sprintf("recorde %d ppm", s.best.Points), tui.Dim)
 		}
 	}
 	s.drawText(x, top+3, width)

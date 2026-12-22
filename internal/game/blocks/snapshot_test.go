@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hatus/games-cli/internal/input"
+	"github.com/hatus/games-cli/internal/score"
 	"github.com/hatus/games-cli/internal/snapshot"
 )
 
@@ -18,8 +19,8 @@ func midGame(f *fixture) {
 		parsePiece(CornerColor, "#.", "##"), parsePiece(LineColor, "###"), parsePiece(BigSquareColor, "###", "###", "###"),
 	}
 	session.game.score, session.game.lines, session.game.streak = 1240, 17, 2
-	session.best = 3980
-	if _, err := f.store.Record(gameName, session.best, 1, nil); err != nil { // o fim de jogo relê o banco
+	session.best = score.Best{Points: 3980, Exists: true}
+	if _, err := f.store.Record(gameName, session.best.Points, 1, nil); err != nil { // o fim de jogo relê o banco
 		f.t.Fatal(err)
 	}
 	session.cursor = Point{3, 4}
