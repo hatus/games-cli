@@ -1,10 +1,14 @@
 package sound
 
-import "fmt"
+import (
+	"fmt"
+
+	kit "github.com/hatus/cli-kit/sound"
+)
 
 // Effect é o nome de um som: o arquivo é <dir>/<effect>.wav. Os arquivos vêm de
 // scripts/sounds.
-type Effect string
+type Effect = kit.Effect
 
 // Sons que os jogos usam.
 const (
