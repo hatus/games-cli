@@ -38,9 +38,15 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
 `cli-kit` (`github.com/hatus/cli-kit`) provides `canvas`, `screentest`, `xdg`,
 `runloop`, `tui` (dialog, menu, settings, footer hints), `config` (YAML load and
 save), `sound` (system player) and the base of `input`; a fix in them is made
-there. `go.mod` pins the
-version. `scripts/test-install.sh` builds with `GOWORK=off`; to try it against a
-local `cli-kit`, set `GOWORK` to your `go.work` file.
+there. `go.mod` pins the version: update it with
+`go get github.com/hatus/cli-kit@vX.Y.Z && go mod tidy` and validate with
+`GOWORK=off`. A `go.work` outside the repository is optional, for local kit
+changes; never add a `replace` to `go.mod`. `scripts/test-install.sh` builds with
+`GOWORK=off`; to try it against a local `cli-kit`, set `GOWORK` to the absolute
+path of your `go.work` file.
+
+A `cli-kit` bump is `chore(deps)`, which cuts no release; if it fixes something
+users see, title the squash commit `fix(deps)`.
 
 ## Code conventions
 
