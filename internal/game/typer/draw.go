@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/hatus/cli-kit/tui"
 
 	"github.com/hatus/games-cli/internal/ui"
 )
@@ -22,7 +23,7 @@ var wrongStyle = tcell.StyleDefault.Foreground(tcell.PaletteColor(167)).Underlin
 func (s *Session) Draw() {
 	canvas := s.canvas
 	if !s.fits() {
-		ui.TooSmall(canvas, needCols, needRows)
+		tui.TooSmall(canvas, needCols, needRows)
 		return
 	}
 	canvas.Clear()
@@ -31,7 +32,7 @@ func (s *Session) Draw() {
 		return
 	}
 	if s.state == done {
-		ui.TypingBox(canvas, ui.Area{}, s.result)
+		ui.TypingBox(canvas, tui.Area{}, s.result)
 		return
 	}
 	cols, rows := canvas.Size()
@@ -40,11 +41,11 @@ func (s *Session) Draw() {
 	top := max((rows-textLines-5)/2, 0)
 
 	if s.state == typing {
-		s.center(top, s.status(), ui.Title)
+		s.center(top, s.status(), tui.Title)
 	} else {
 		s.drawOptions(top)
 		if s.hasBest {
-			s.center(top+1, fmt.Sprintf("recorde %d ppm", s.best), ui.Dim)
+			s.center(top+1, fmt.Sprintf("recorde %d ppm", s.best), tui.Dim)
 		}
 	}
 	s.drawText(x, top+3, width)
@@ -52,9 +53,9 @@ func (s *Session) Draw() {
 	message := min(top+3+textLines+1, rows-3)
 	switch {
 	case s.notice != "":
-		s.center(message, s.notice, ui.Title)
+		s.center(message, s.notice, tui.Title)
 	case s.state == idle:
-		s.center(message, "digite para começar", ui.Dim)
+		s.center(message, "digite para começar", tui.Dim)
 	}
 	s.drawFooter(message+1, rows-1)
 }
@@ -101,11 +102,11 @@ func (s *Session) drawOptions(y int) {
 	}
 	x := max(cols-length(gap), 0) / 2
 	for i, value := range values {
-		s.canvas.Text(x, y, names[i], ui.Dim)
+		s.canvas.Text(x, y, names[i], tui.Dim)
 		x += utf8.RuneCountInString(names[i])
 		style := tcell.StyleDefault
 		if optionField(i) == s.option {
-			style = ui.Selected
+			style = tui.Selected
 		}
 		s.canvas.Text(x, y, value, style)
 		x += utf8.RuneCountInString(value) + gap
@@ -163,7 +164,7 @@ func (s *Session) drawWord(x, y, i int) int {
 		case position >= len(word.target):
 			letter, style = word.typed[position], wrongStyle
 		case position >= len(word.typed):
-			letter, style = word.target[position], ui.Dim
+			letter, style = word.target[position], tui.Dim
 		case word.typed[position] == word.target[position]:
 			letter, style = word.target[position], tcell.StyleDefault
 		default:
@@ -184,25 +185,25 @@ func (s *Session) drawWord(x, y, i int) int {
 // Sem largura para as setas no rodapé, elas vão na linha arrows.
 func (s *Session) drawFooter(arrows, y int) {
 	cols, _ := s.canvas.Size()
-	records := ui.Hint{Key: "Ctrl+R", Label: "recordes"}
-	keys := []ui.Hint{{Key: "←→", Label: "opção"}, {Key: "↑↓", Label: "muda"}, {Key: "Tab", Label: "outro texto"}, records, {Key: "Esc", Label: "sai"}}
-	if ui.HintsWidth(keys, cols) > cols {
-		keys = []ui.Hint{{Key: "←→↑↓", Label: "opções"}, records, {Key: "Esc", Label: "sai"}}
+	records := tui.Hint{Key: "Ctrl+R", Label: "recordes"}
+	keys := []tui.Hint{{Key: "←→", Label: "opção"}, {Key: "↑↓", Label: "muda"}, {Key: "Tab", Label: "outro texto"}, records, {Key: "Esc", Label: "sai"}}
+	if tui.HintsWidth(keys, cols) > cols {
+		keys = []tui.Hint{{Key: "←→↑↓", Label: "opções"}, records, {Key: "Esc", Label: "sai"}}
 	}
-	if ui.HintsWidth(keys, cols) > cols {
-		keys = []ui.Hint{records, {Key: "Esc", Label: "sai"}}
+	if tui.HintsWidth(keys, cols) > cols {
+		keys = []tui.Hint{records, {Key: "Esc", Label: "sai"}}
 		if s.state == idle {
-			s.hints(arrows, []ui.Hint{{Key: "←→", Label: "opção"}, {Key: "↑↓", Label: "muda"}})
+			s.hints(arrows, []tui.Hint{{Key: "←→", Label: "opção"}, {Key: "↑↓", Label: "muda"}})
 		}
 	}
 	if s.state == typing {
-		keys = []ui.Hint{{Key: "Tab", Label: "recomeça"}, {Key: "Esc", Label: "cancela"}}
+		keys = []tui.Hint{{Key: "Tab", Label: "recomeça"}, {Key: "Esc", Label: "cancela"}}
 	}
 	s.hints(y, keys)
 }
 
 // hints centraliza os atalhos na linha y.
-func (s *Session) hints(y int, keys []ui.Hint) {
+func (s *Session) hints(y int, keys []tui.Hint) {
 	cols, _ := s.canvas.Size()
-	ui.Hints(s.canvas, max(cols-ui.HintsWidth(keys, cols), 0)/2, y, cols, keys)
+	tui.Hints(s.canvas, max(cols-tui.HintsWidth(keys, cols), 0)/2, y, cols, keys)
 }

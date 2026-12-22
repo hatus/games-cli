@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/gdamore/tcell/v3 v3.6.0
-	github.com/hatus/cli-kit v0.2.0
+	github.com/hatus/cli-kit v0.2.1-0.20261222153040-c1cfd0c447da
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/term v0.49.0
 	modernc.org/sqlite v1.64.0

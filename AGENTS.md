@@ -36,7 +36,8 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
   (`sounds/*.wav`), which `install.sh` overwrites on every run.
 
 `cli-kit` (`github.com/hatus/cli-kit`) provides `canvas`, `screentest`, `xdg`,
-`runloop` and the base of `input`; a fix in them is made there. `go.mod` pins the
+`runloop`, `tui` (dialog, menu, settings, footer hints) and the base of `input`;
+a fix in them is made there. `go.mod` pins the
 version. `scripts/test-install.sh` builds with `GOWORK=off`; to try it against a
 local `cli-kit`, set `GOWORK` to your `go.work` file.
 
@@ -119,7 +120,7 @@ first two to temporary paths when running the game by hand: the real
 | `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1: `create.go`, `restore.go` (database), `restore_config.go` (`.yaml`), `archive.go`, `files.go` |
 | `internal/input/` | tcell events → typed events, on top of `cli-kit/input`: `Translate` (adds `P` pause and `?` help) and `Typing` (every printable rune, Backspace, paste) |
 | `internal/loop/` | fixed tick, pause states (`running`/`paused`/`resuming`), injectable clock |
-| `internal/ui/` | boxes, pause, countdown, help, `Sair?`, "terminal pequeno", game over, menu, settings dialog (`settings.go`), typing result (`typing.go`); every notice box goes through `dialog.go` |
+| `internal/ui/` | game screens: pause, countdown, help, `Sair?`, game over, typing result (`typing.go`); every box is a `cli-kit/tui` `Dialog` |
 | `internal/game/` | `Game` and `Env`, the contract between `games` and each game; every game runs on the event loop of `cli-kit/runloop` |
 | `internal/game/snake/` | `rules.go` (pure, injectable RNG), `session.go` (state machine, no tty: struct, clock, new game), `events.go` (keys and focus), `modal.go` (help, quit, settings), `record.go` (scores), `draw.go`, `settings.go` (dialog rows), `play.go` |
 | `internal/game/typer/` | typing test: `rules.go` (pure, injectable RNG, no clock), `session.go` (state machine, no tty), `draw.go`, `records.go` (history screen), `play.go`, `words/*.txt` (lists written for this repo: never copy another program's) |
