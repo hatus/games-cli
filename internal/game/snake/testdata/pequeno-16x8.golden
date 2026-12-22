@@ -1,0 +1,20 @@
+Terminal pequeno
+ Precisa 22x12  
+   Atual 16x8   
+                
+                
+                
+                
+q sair          
+--- estilos
+................
+abbbbbbbbbbbbbaa
+aaabbbbbbbbbbaaa
+aaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaa
+.abbbbaaaaaaaaaa
+. fg=#FFD700 bg=black attr=1
+a fg=silver bg=black attr=0
+b fg=#808080 bg=black attr=0
