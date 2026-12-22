@@ -43,6 +43,14 @@ const (
 	chordLevel        = 6500 // por nota
 )
 
+// O encaixe de uma peça: um clique agudo e, logo atrás, um corpo grave que desce.
+var (
+	snapClick = glide{from: 2400, to: 1200, millis: 14, level: 9000, decay: 2}
+	snapBody  = glide{from: 420, to: 170, millis: 85, level: 21000, decay: 3}
+)
+
+const snapBodyAtMillis = 8
+
 var (
 	cascadeFreqs = []int{300, 375, 450, 600, 750}
 	chordFreqs   = []int{1047, 1319, 1568, 2093}
@@ -122,7 +130,7 @@ func write(dir string) error {
 
 // render são as amostras de todos os sons.
 func render() map[sound.Effect][]int16 {
-	rendered := map[sound.Effect][]int16{sound.LevelUp: levelUp()}
+	rendered := map[sound.Effect][]int16{sound.LevelUp: levelUp(), sound.Snap: snap()}
 	for name, sfx := range effects() {
 		rendered[name] = synthesize(sfx)
 	}
@@ -148,6 +156,10 @@ func levelUp() []int16 {
 		layers = append(layers, layer{chordAtMillis, tone.samples()})
 	}
 	return mix(layers)
+}
+
+func snap() []int16 {
+	return mix([]layer{{0, snapClick.samples()}, {snapBodyAtMillis, snapBody.samples()}})
 }
 
 func (g glide) samples() []int16 {

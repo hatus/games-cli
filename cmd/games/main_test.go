@@ -102,6 +102,7 @@ func TestList(t *testing.T) {
 		t.Errorf("list deveria ser nome<TAB>descrição: %q", got.out)
 	}
 	contains(t, got.out, "typer\tteste de digitação", "o typer na lista")
+	contains(t, got.out, "blocks\tencaixe as peças", "o blocks na lista")
 	expect(t, newRig(t).run("list", "x"), 2)
 }
 
@@ -134,6 +135,22 @@ func TestSize(t *testing.T) {
 		if got.out != "" {
 			t.Errorf("%v: nada no stdout, veio %q", args, got.out)
 		}
+	}
+}
+
+func TestSizeBlocks(t *testing.T) {
+	for _, testCase := range []struct{ name, cols, rows, want string }{
+		{"largo", "80", "24", "64 19\n"},
+		{"estreito", "40", "30", "34 25\n"},
+		{"no máximo 4x", "300", "100", "96 35\n"},
+		{"não cabe: o que precisa", "20", "5", "48 11\n"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			got := newRig(t).run("size", "blocks", testCase.cols, testCase.rows)
+			if expect(t, got, 0); got.out != testCase.want {
+				t.Errorf("size: %q, quero %q", got.out, testCase.want)
+			}
+		})
 	}
 }
 
@@ -326,7 +343,7 @@ func TestMenuPlaysAGameAndComesBack(t *testing.T) {
 	go func() { done <- testRig.run() }()
 	term := <-testRig.terms
 	waitForText(t, term, "escolhe")
-	term.SendRaw([]byte("1")) // escolhe a cobrinha
+	term.SendRaw([]byte("2")) // escolhe a cobrinha
 	waitForText(t, term, "Começa em")
 	term.SendRaw([]byte("q"))
 	waitForText(t, term, "Sair?")
@@ -358,7 +375,7 @@ func TestMenuClosesWhenTheTerminalIsGone(t *testing.T) {
 	go func() { done <- testRig.run() }()
 	term := <-testRig.terms
 	waitForText(t, term, "escolhe")
-	term.SendRaw([]byte("1")) // escolhe a cobrinha
+	term.SendRaw([]byte("2")) // escolhe a cobrinha
 	waitForText(t, term, "Começa em")
 	_ = term.Stop() // o tty some: Read e Write passam a falhar
 	select {
@@ -380,10 +397,10 @@ func TestMenuShowsRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := testRig.app.menuItems(store)
-	if len(items) != 2 || !strings.HasPrefix(items[0].Detail, "recorde 42 · cobrinha") {
+	if len(items) != 3 || !strings.HasPrefix(items[1].Detail, "recorde 42 · cobrinha") {
 		t.Errorf("itens do menu: %+v", items)
 	}
-	if got := testRig.app.menuItems(nil); strings.Contains(got[0].Detail, "recorde") {
+	if got := testRig.app.menuItems(nil); strings.Contains(got[1].Detail, "recorde") {
 		t.Errorf("sem banco não há recorde: %+v", got)
 	}
 }

@@ -1,0 +1,35 @@
+╭────────────────┬─────────────────────────────╮
+│ · · · · · · · ·│ Pontos 1240   Recorde 3980  │
+│ · · · · · · · ·│ Linhas 17     Sequência x2  │
+│ · · · · · · · ·│                             │
+│██ · · · · ·██ ·│ >1<        2         3      │
+│████ ·▒▒ · ·██ ·│ ██        ██████    ██████  │
+│██████▒▒▒▒██████│ ████                ██████  │
+│██ ·██ ·████ ·██│                     ██████  │
+│ · ·██ · ·██ · ·│                             │
+╰────────────────┴─────────────────────────────╯
+1-3 peça   Enter solta   ? atalhos   q sair     
+--- estilos
+................................................
+.aaaaaaaaaaaaaaaa.bcccccccddddbbbccccccccddddbb.
+.aaaaaaaaaaaaaaaa.bcccccccddbbbbbccccccccccddbb.
+.aaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.eeaaaaaaaaaaeeaa.bfffbbbbbbbbcbbbbbbbbbcbbbbbb.
+.eeeeaaggaaaaeeaa.bggbbbbbbbbeeeeeebbbbhhhhhhbb.
+.iijjkkggggeeeeee.bggggbbbbbbbbbbbbbbbbhhhhhhbb.
+.eeaaeeaaeeeeaaee.bbbbbbbbbbbbbbbbbbbbbhhhhhhbb.
+.aaaaeeaaaaeeaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+................................................
+fffbccccbbbfffffbcccccbbbfbcccccccbbbfbccccbbbbb
+. fg=#8A8A8A bg=black attr=0
+a fg=#303030 bg=black attr=0
+b fg=silver bg=black attr=0
+c fg=#808080 bg=black attr=0
+d fg=silver bg=black attr=1
+e fg=#0087FF bg=black attr=0
+f fg=#FFD700 bg=black attr=1
+g fg=#5FD700 bg=black attr=0
+h fg=#FF8700 bg=black attr=0
+i fg=#EEEEEE bg=black attr=0
+j fg=#FFD700 bg=black attr=0
+k fg=#AF5FFF bg=black attr=0

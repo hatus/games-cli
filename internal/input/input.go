@@ -48,9 +48,14 @@ const (
 	PasteStart // o que vier até o PasteEnd foi colado
 	PasteEnd
 	Records // Ctrl+R: recordes
+
+	Place // espaço, só no Placing: solta a peça
 )
 
-var runes = gameRunes()
+var (
+	runes        = gameRunes()
+	placingRunes = pieceRunes()
+)
 
 func gameRunes() map[rune]Kind {
 	keys := kit.DefaultRunes()
@@ -59,8 +64,20 @@ func gameRunes() map[rune]Kind {
 	return keys
 }
 
+func pieceRunes() map[rune]Kind {
+	keys := gameRunes()
+	keys[' '] = Place
+	return keys
+}
+
 // Translate diz que evento do jogo é event; falso quando o jogo o ignora. Um event
 // nil é o canal de eventos fechado.
 func Translate(event tcell.Event) (Event, bool) {
 	return kit.TranslateWith(event, runes)
+}
+
+// Placing é o Translate de quem posiciona peças: o espaço vem como Place, e não
+// como a pausa, para o p não soltar uma peça.
+func Placing(event tcell.Event) (Event, bool) {
+	return kit.TranslateWith(event, placingRunes)
 }

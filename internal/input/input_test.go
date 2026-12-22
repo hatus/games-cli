@@ -110,3 +110,14 @@ func TestTranslateSettingsKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestPlacing(t *testing.T) {
+	for key, want := range map[string]Event{
+		" ": {Kind: Place}, "p": {Kind: PauseToggle}, "P": {Kind: Pause}, "?": {Kind: Help},
+		"1": {Kind: Char, Rune: '1'}, "l": {Kind: Right}, "q": {Kind: Quit},
+	} {
+		if got, ok := Placing(runeKey(key, tcell.ModNone)); !ok || got != want {
+			t.Errorf("%q: %+v (%v), quero %+v", key, got, ok, want)
+		}
+	}
+}

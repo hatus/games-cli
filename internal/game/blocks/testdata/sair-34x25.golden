@@ -1,0 +1,61 @@
+   Pontos 1240   Recorde 3980     
+╭────────────────────────────────╮
+│                                │
+│  ·   ·   ·   ·   ·   ·   ·   · │
+│                                │
+│  ·   ·   ·   ·   ·   ·   ·   · │
+│                                │
+│  ·   ·   ·   ·   ·   ·   ·   · │
+│█╭─────────── Sair? ───────────╮│
+│█│                             ││
+│█│  1240 pontos serão salvos.  ││
+│█│                             ││
+│█│      Enter      Sair        ││
+│█│      Esc        Voltar      ││
+│█│      p/<space>  Voltar      ││
+│█│                             ││
+│ ╰─────────────────────────────╯│
+│  ·   · ████  ·   · ████  ·   · │
+╰────────────────────────────────╯
+   >1<        2         3         
+   ██        ██████    ██████     
+   ████                ██████     
+                       ██████     
+                                  
+Enter solta   ?    q sair         
+--- estilos
+...aaaaaaabbbb...aaaaaaaabbbb.....
+cccccccccccccccccccccccccccccccccc
+cddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddc
+ceccccccccccccfffffffccccccccccccc
+cec.............................cc
+cec.............................cc
+cec.............................cc
+cgc......fffff..................cc
+cgc......fff....................cc
+cec......fffffffff..............cc
+cec.............................cc
+cdcccccccccccccccccccccccccccccccc
+cddddddddeeeeddddddddeeeeddddddddc
+cccccccccccccccccccccccccccccccccc
+...fff........a.........a.........
+...hh........eeeeee....iiiiii.....
+...hhhh................iiiiii.....
+.......................iiiiii.....
+..................................
+fffff.aaaaa...f....f.aaaa.........
+. fg=silver bg=black attr=0
+a fg=#808080 bg=black attr=0
+b fg=silver bg=black attr=1
+c fg=#8A8A8A bg=black attr=0
+d fg=#303030 bg=black attr=0
+e fg=#0087FF bg=black attr=0
+f fg=#FFD700 bg=black attr=1
+g fg=#EEEEEE bg=black attr=0
+h fg=#5FD700 bg=black attr=0
+i fg=#FF8700 bg=black attr=0

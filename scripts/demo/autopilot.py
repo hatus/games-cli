@@ -2,12 +2,13 @@
 
 Roda o comando num pty, repassa a saída para o terminal de verdade e a entrada
 do terminal para o jogo, e lê a tela com pyte para guiar a cabeça da cobrinha
-até a fruta ou para digitar o texto do typer.
+até a fruta, para digitar o texto do typer ou para encaixar as peças do blocks.
 
-Uso: autopilot.py <binário do games> snake|typer. Quem chama é o
+Uso: autopilot.py <binário do games> snake|typer|blocks. Quem chama é o
 scripts/demo/games, dentro do `make gif`. Reconhece a cobrinha pelas cores de
-draw.go (HEAD, BODY), o tabuleiro pela borda e o cursor do typer pelo vídeo
-reverso: se o desenho mudar, ajuste aqui.
+draw.go (HEAD, BODY), o tabuleiro pela borda, o cursor do typer pelo vídeo
+reverso e as peças do blocks pelo lugar no painel largo: se o desenho mudar,
+ajuste aqui.
 """
 import fcntl
 import os
@@ -157,8 +158,104 @@ class Typist:
         self.due = time.monotonic() + random.uniform(0.09, 0.19)
 
 
+class Blocks:
+    """Encaixa as peças em ritmo de gente, planejando a rodada inteira. Guarda o
+    próprio tabuleiro: na tela, a prévia cobre as células. Para no q do
+    tape."""
+
+    SIDE, SLOTS, BEAM = 8, 3, 40
+
+    def __init__(self):
+        self.filled, self.plan, self.due, self.stopped = frozenset(), [], 0.0, False
+
+    def input(self, data):
+        # as respostas do terminal ao tcell também chegam por aqui
+        self.stopped = self.stopped or data == b"q"
+        return data
+
+    def screen(self, scr, fd):
+        pass
+
+    def tick(self, scr, fd):
+        if self.stopped or time.monotonic() < self.due:
+            return
+        b = board(scr)
+        cursor = b and self.cursor(scr, b)
+        if not cursor:
+            return
+        if not self.plan:
+            self.plan = self.choose(self.tray(scr, b))
+            if not self.plan:
+                return
+        slot, x, y, after = self.plan[0]
+        wait = random.uniform(0.09, 0.16)
+        if not any(">%d<" % (slot + 1) in line for line in scr.display):
+            key, wait = b"%d" % (slot + 1), 0.35
+        elif cursor != (x, y):
+            dx, dy = x - cursor[0], y - cursor[1]
+            key = KEYS[((dx > 0) - (dx < 0), 0) if dx else (0, (dy > 0) - (dy < 0))]
+        else:
+            key, wait = b"\r", 0.45
+            self.filled = after
+            self.plan.pop(0)
+        os.write(fd, key)
+        self.due = time.monotonic() + wait
+
+    def cursor(self, scr, b):
+        """O canto da prévia, em células."""
+        x0, y0, _, h = b
+        scale = h // self.SIDE
+        cells = [(x, y) for y in range(self.SIDE) for x in range(self.SIDE)
+                 if scr.buffer[y0 + y * scale][x0 + x * 2 * scale].data == "▒"]
+        return cells and (min(x for x, _ in cells), min(y for _, y in cells))
+
+    def tray(self, scr, b):
+        """As peças que restam, como {posição: células}."""
+        left, top = b[0] + 2 * b[2] + 2, b[1] + 4
+        pieces = {}
+        for slot in range(self.SLOTS):
+            cells = [(x, y) for y in range(4) for x in range(4)
+                     if scr.buffer[top + y][left + 10 * slot + 2 * x].data == "█"]
+            if cells:
+                pieces[slot] = cells
+        return pieces
+
+    def choose(self, pieces):
+        """A melhor sequência achada para a rodada: [(posição, x, y, tabuleiro)]."""
+        beam, best = [(0, self.filled, pieces, [])], []
+        while beam:
+            best = beam[0][3]
+            grown = []
+            for score, filled, rest, moves in beam:
+                for slot, cells in rest.items():
+                    others = {k: v for k, v in rest.items() if k != slot}
+                    for x, y, after, cleared in self.moves(filled, cells):
+                        gain = score + 12 * cleared * cleared
+                        grown.append((gain, after, others, moves + [(slot, x, y, after)]))
+            grown.sort(key=lambda s: s[0] - self.roughness(s[1]), reverse=True)
+            beam = grown[:self.BEAM]
+        return best
+
+    def moves(self, filled, cells):
+        side = range(self.SIDE)
+        for y in side:
+            for x in side:
+                placed = {(x + cx, y + cy) for cx, cy in cells}
+                if placed & filled or max(max(p) for p in placed) >= self.SIDE:
+                    continue
+                now = filled | placed
+                rows = [r for r in side if all((c, r) in now for c in side)]
+                cols = [c for c in side if all((c, r) in now for r in side)]
+                yield x, y, frozenset(p for p in now if p[1] not in rows and p[0] not in cols), len(rows) + len(cols)
+
+    def roughness(self, filled):
+        """O contorno entre cheio e vazio: quanto menor, mais espaço inteiro."""
+        return sum((x + dx, y + dy) not in filled and 0 <= x + dx < self.SIDE and 0 <= y + dy < self.SIDE
+                   for x, y in filled for dx, dy in KEYS)
+
+
 def main():
-    pilot = {"snake": Snake, "typer": Typist}[sys.argv[2]]()
+    pilot = {"snake": Snake, "typer": Typist, "blocks": Blocks}[sys.argv[2]]()
     cols, rows = os.get_terminal_size(sys.stdout.fileno())
     pid, fd = pty.fork()
     if pid == 0:

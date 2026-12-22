@@ -1,0 +1,67 @@
+╭────────────────────────────────────────────────┬─────────────────────────────╮
+│                                                │ Pontos 1240   Recorde 3980  │
+│   ·     ·     ·     ·     ·     ·     ·     ·  │ Linhas 17     Sequência x2  │
+│                                                │                             │
+│                                                │ >1<        2         3      │
+│   ·     ·     ·     ·     ·     ·     ·     ·  │ ██        ██████    ██████  │
+│                                                │ ████                ██████  │
+│                                                │                     ██████  │
+│   ·     ·     ·     ·     ·     ·     ·     ·  │                             │
+│                        ╭─────────── Sair? ───────────╮                       │
+│██████                  │                             │                       │
+│██████   ·     ·     ·  │  1240 pontos serão salvos.  │                       │
+│██████                  │                             │                       │
+│████████████      ▒▒▒▒▒ │      Enter      Sair        │                       │
+│████████████   ·  ▒▒▒▒▒ │      Esc        Voltar      │                       │
+│████████████      ▒▒▒▒▒ │      p/<space>  Voltar      │                       │
+│██████████████████▒▒▒▒▒ │                             │                       │
+│██████████████████▒▒▒▒▒ ╰─────────────────────────────╯                       │
+│██████████████████▒▒▒▒▒▒▒▒▒▒▒▒██████████████████│                             │
+│██████      ██████      ████████████      ██████│                             │
+│██████   ·  ██████   ·  ████████████   ·  ██████│                             │
+│██████      ██████      ████████████      ██████│                             │
+│            ██████            ██████            │                             │
+│   ·     ·  ██████   ·     ·  ██████   ·     ·  │                             │
+│            ██████            ██████            │                             │
+╰────────────────────────────────────────────────┴─────────────────────────────╯
+setas move   1-3 peça   Enter solta   ? atalhos   q sair                        
+--- estilos
+................................................................................
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bcccccccddddbbbccccccccddddbb.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bcccccccddbbbbbccccccccccddbb.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.beeebbbbbbbbcbbbbbbbbbcbbbbbb.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bffbbbbbbbbggggggbbbbhhhhhhbb.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bffffbbbbbbbbbbbbbbbbhhhhhhbb.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbhhhhhhbb.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.aaaaaaaaaaaaaaaaaaaaaaab............eeeeeee............bbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggaaaaaaaaaaaaaaaaab.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggaaaaaaaaaaaaaaaaab.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggaaaaaaaaaaaaaaaaab.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggggggggaaaaaafffffb.bbbbbbeeeeebbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggggggggaaaaaafffffb.bbbbbbeeebbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggggggggaaaaaafffffb.bbbbbbeeeeeeeeebbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbb.
+.iiiiiijjjjjjkkkkkkfffffb.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbb.
+.iiiiiijjjjjjkkkkkkfffffb...............................bbbbbbbbbbbbbbbbbbbbbbb.
+.iiiiiijjjjjjkkkkkkffffffffffffgggggggggggggggggg.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggaaaaaaggggggaaaaaaggggggggggggaaaaaagggggg.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggaaaaaaggggggaaaaaaggggggggggggaaaaaagggggg.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.ggggggaaaaaaggggggaaaaaaggggggggggggaaaaaagggggg.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.aaaaaaaaaaaaggggggaaaaaaaaaaaaggggggaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.aaaaaaaaaaaaggggggaaaaaaaaaaaaggggggaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.aaaaaaaaaaaaggggggaaaaaaaaaaaaggggggaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+................................................................................
+eeeeebccccbbbeeebccccbbbeeeeebcccccbbbebcccccccbbbebccccbbbbbbbbbbbbbbbbbbbbbbbb
+. fg=#8A8A8A bg=black attr=0
+a fg=#303030 bg=black attr=0
+b fg=silver bg=black attr=0
+c fg=#808080 bg=black attr=0
+d fg=silver bg=black attr=1
+e fg=#FFD700 bg=black attr=1
+f fg=#5FD700 bg=black attr=0
+g fg=#0087FF bg=black attr=0
+h fg=#FF8700 bg=black attr=0
+i fg=#EEEEEE bg=black attr=0
+j fg=#FFD700 bg=black attr=0
+k fg=#AF5FFF bg=black attr=0

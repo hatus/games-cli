@@ -1,0 +1,35 @@
+╭────────────────┬─────────────────────────────╮
+│ · · · · · · · ·│ Pontos 1240   Recorde 3980  │
+│ · · · · · ·  ╭────────────────╮ equência x2  │
+│ · · · · · ·  │    G A M E     │              │
+│██ · · · · ·█ │    O V E R     │       3      │
+│████ · · · ·█ │  Pontos 1240   │ █    ██████  │
+│██████ · ·███ │  r  Recomeçar  │      ██████  │
+│██ ·██ ·████  │  q  Sair       │      ██████  │
+│ · ·██ · ·██  ╰────────────────╯              │
+╰────────────────┴─────────────────────────────╯
+                                                
+--- estilos
+................................................
+.aaaaaaaaaaaaaaaa.bcccccccddddbbbccccccccddddbb.
+.aaaaaaaaaaaaab..................bcccccccccddbb.
+.aaaaaaaaaaaaab.bbbbeeeeeeebbbbb.bbbbbbbbbbbbbb.
+.ffaaaaaaaaaafb.bbbbeeeeeeebbbbb.bbbbbbbcbbbbbb.
+.ffffaaaaaaaafb.bbbbbbbbbbbbbbbb.bfbbbbggggggbb.
+.hhiijjaaaafffb.bbkbbbbbbbbbbbbb.bbbbbbggggggbb.
+.ffaaffaaffffab.bbkbbbbbbbbbbbbb.bbbbbbggggggbb.
+.aaaaffaaaaffab..................bbbbbbbbbbbbbb.
+................................................
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+. fg=#8A8A8A bg=black attr=0
+a fg=#303030 bg=black attr=0
+b fg=silver bg=black attr=0
+c fg=#808080 bg=black attr=0
+d fg=silver bg=black attr=1
+e fg=#D75F5F bg=black attr=1
+f fg=#0087FF bg=black attr=0
+g fg=#FF8700 bg=black attr=0
+h fg=#EEEEEE bg=black attr=0
+i fg=#FFD700 bg=black attr=0
+j fg=#AF5FFF bg=black attr=0
+k fg=#FFD700 bg=black attr=1
