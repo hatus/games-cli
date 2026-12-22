@@ -12,6 +12,7 @@ import (
 
 // TestSnapshots guarda a aparência de cada tela para pegar mudança visual sem intenção.
 func TestSnapshots(t *testing.T) {
+	snapshot.Env(t)
 	for _, size := range [][2]int{{80, 24}, {40, 12}, {30, 10}, {29, 9}} {
 		name := fmt.Sprintf("%dx%d", size[0], size[1])
 		t.Run(name, func(t *testing.T) {
@@ -27,6 +28,7 @@ func TestSnapshots(t *testing.T) {
 }
 
 func TestSnapshotRecords(t *testing.T) {
+	snapshot.Env(t)
 	for _, size := range [][2]int{{80, 24}, {30, 10}} {
 		name := fmt.Sprintf("recordes-%dx%d", size[0], size[1])
 		t.Run(name, func(t *testing.T) {

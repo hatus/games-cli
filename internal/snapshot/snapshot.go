@@ -16,6 +16,17 @@ const stylesMark = "--- estilos\n"
 
 const marks = ".abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
+// Env fixa as variáveis que o tcell lê, para a captura não depender do
+// terminal de quem roda. Chamar antes de criar a tela.
+func Env(t testing.TB) {
+	t.Helper()
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("LC_ALL", "en_US.UTF-8")
+	for _, name := range []string{"COLORTERM", "TERM_PROGRAM", "NO_COLOR", "LINES", "COLUMNS"} {
+		t.Setenv(name, "")
+	}
+}
+
 // Take descreve a tela: o texto, o estilo de cada célula como uma letra e a
 // legenda das letras, na ordem em que aparecem.
 func Take(term vt.MockTerm, cols, rows int) string {
@@ -66,12 +77,7 @@ func Assert(t testing.TB, term vt.MockTerm, cols, rows int, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expected := string(want)
-	if os.Getenv("NO_COLOR") != "" { // o tcell tira as cores: compara só o texto
-		got, _, _ = strings.Cut(got, stylesMark)
-		expected, _, _ = strings.Cut(expected, stylesMark)
-	}
-	if got != expected {
+	if got != string(want) {
 		t.Errorf("tela diferente de %s:\n%s", path, got)
 	}
 }

@@ -12,6 +12,7 @@ import (
 )
 
 func TestSnapshotMenu(t *testing.T) {
+	snapshot.Env(t)
 	for _, size := range [][2]int{{80, 24}, {30, 10}, {16, 6}} {
 		name := fmt.Sprintf("menu-%dx%d", size[0], size[1])
 		t.Run(name, func(t *testing.T) {
