@@ -58,9 +58,7 @@ type Session struct {
 	state         state
 	start         time.Time
 	result        ui.TypingResult
-	best          int
-	hasBest       bool
-	isBestUnknown bool // a leitura do recorde falhou: nenhum teste pode se dizer recorde
+	best          score.Best
 	hasWarnedBest bool // a falha ao ler o recorde já virou aviso: só um por sessão
 	isPasting     bool
 	notice        string
@@ -250,11 +248,9 @@ func (s *Session) reset() {
 }
 
 func (s *Session) loadBest() {
-	var err error
-	s.best, s.hasBest, err = s.store.BestByMode(gameName, s.choice.label())
-	s.isBestUnknown = err != nil
-	if err != nil && !s.hasWarnedBest {
-		s.warn("typer: " + err.Error())
+	s.best = score.NewBest(s.store.BestByMode(gameName, s.choice.label()))
+	if s.best.Err != nil && !s.hasWarnedBest {
+		s.warn("typer: " + s.best.Err.Error())
 		s.hasWarnedBest = true
 	}
 }
@@ -311,10 +307,10 @@ func (s *Session) saveRecord(result ui.TypingResult, seconds int) (isNewBest boo
 		return false
 	}
 	s.lastID = id
-	if s.isBestUnknown || s.hasBest && result.WPM <= s.best {
+	if !s.best.IsBeatenBy(result.WPM) {
 		return false
 	}
-	s.best, s.hasBest = result.WPM, true
+	s.best = score.Best{Points: result.WPM, Exists: true}
 	return true
 }
 

@@ -53,9 +53,7 @@ func (s *Session) record(extra map[string]any) bool {
 func (s *Session) finish(result Result) {
 	over := ui.Result{Score: s.game.Score(), Won: result == Won, Config: true}
 	if s.store != nil {
-		recorded := s.record(nil)
-		beatsBest := !s.hasBest || over.Score > s.best
-		over.NewBest = recorded && over.Score > 0 && beatsBest && !s.isBestUnknown
+		over.NewBest = s.record(nil) && s.best.IsBeatenBy(over.Score)
 		s.top = s.loadTop()
 	}
 	s.over = &over

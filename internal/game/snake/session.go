@@ -56,11 +56,9 @@ type Session struct {
 	tick time.Duration // o intervalo atual do loop
 	over *ui.Result    // não nulo depois de morrer ou vencer
 
-	best          int
-	hasBest       bool
-	isBestUnknown bool          // a leitura do recorde falhou: nenhuma partida pode se dizer recorde
-	top           []Top         // nil: recordes indisponíveis
-	played        time.Duration // tempo jogado, em ticks
+	best   score.Best
+	top    []Top         // nil: recordes indisponíveis
+	played time.Duration // tempo jogado, em ticks
 
 	modal        modal
 	modalPause   loop.Reason // a pausa que havia antes do modal; NoReason se não havia
@@ -169,11 +167,9 @@ func (s *Session) newGame() bool {
 
 // loadBest lê o recorde; se a leitura falha, avisa e deixa o recorde incerto.
 func (s *Session) loadBest() {
-	var err error
-	s.best, s.hasBest, err = s.store.Best(gameName)
-	s.isBestUnknown = err != nil
-	if err != nil {
-		s.warn(err.Error())
+	s.best = score.NewBest(s.store.Best(gameName))
+	if s.best.Err != nil {
+		s.warn(s.best.Err.Error())
 	}
 }
 

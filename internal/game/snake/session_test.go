@@ -1,6 +1,7 @@
 package snake
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -294,8 +295,8 @@ func TestNewBestOnlyWhenBeatingRecord(t *testing.T) {
 		t.Error("5 pontos num banco vazio é recorde")
 	}
 	fixture.session.newGame()
-	check(t, fixture.session.hasBest, true, "o recorde foi lido")
-	check(t, fixture.session.best, 5, "recorde anterior")
+	check(t, fixture.session.best.Exists, true, "o recorde foi lido")
+	check(t, fixture.session.best.Points, 5, "recorde anterior")
 	fixture.scored(5)
 	fixture.session.finish(Died)
 	if fixture.session.over.NewBest {
@@ -312,7 +313,7 @@ func TestNewBestOnlyWhenBeatingRecord(t *testing.T) {
 
 func TestUnknownBestNeverClaimsRecord(t *testing.T) {
 	fixture := newFixture(t, options{})
-	fixture.session.isBestUnknown = true // a leitura do recorde falhou
+	fixture.session.best.Err = errors.New("banco fechado") // a leitura do recorde falhou
 	fixture.scored(5)
 	fixture.session.finish(Died)
 	if fixture.session.over.NewBest {
@@ -434,15 +435,15 @@ func TestSoundByMoment(t *testing.T) {
 		{"primeira fruta do nível 2", func(f *fixture) { f.session.game.fruits = 10 }, (*fixture).eatOnce, sound.Eat(1)},
 		{"fruta que muda o nível", func(f *fixture) { f.session.game.fruits = 9 }, (*fixture).eatOnce, sound.LevelUp},
 		{"fim batendo o recorde", func(f *fixture) {
-			f.session.best, f.session.hasBest = 4, true
+			f.session.best = score.Best{Points: 4, Exists: true}
 			f.scored(5)
 		}, (*fixture).die, sound.Record},
 		{"fim sem bater o recorde", func(f *fixture) {
-			f.session.best, f.session.hasBest = 5, true
+			f.session.best = score.Best{Points: 5, Exists: true}
 			f.scored(5)
 		}, (*fixture).die, sound.Died},
 		{"fim com o recorde incerto", func(f *fixture) {
-			f.session.isBestUnknown = true
+			f.session.best.Err = errors.New("banco fechado")
 			f.scored(5)
 		}, (*fixture).die, sound.Died},
 	} {

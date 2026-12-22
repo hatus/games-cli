@@ -153,10 +153,10 @@ func (s *Session) drawValue(x, y int, label, value string) {
 
 // bestText é o recorde, que acompanha a partida quando ela o passa.
 func (s *Session) bestText() string {
-	if s.store == nil || s.isBestUnknown {
+	if s.store == nil || s.best.Err != nil {
 		return "—"
 	}
-	return strconv.Itoa(max(s.best, s.game.Score()))
+	return strconv.Itoa(max(s.best.Points, s.game.Score()))
 }
 
 // drawBoard desenha as células e, com a partida em curso, onde a peça vai cair.

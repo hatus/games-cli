@@ -123,7 +123,7 @@ first two to temporary paths when running the game by hand: the real
 | `.golangci.yml` | linters and thresholds behind the code conventions |
 | `cmd/games/` | dispatcher (`main.go`: `run(args, stdout, stderr) int`), `registry.go`, `data.go` (scores/backup/restore), `play.go` (screen and signals) |
 | `internal/config/` | on top of `cli-kit/config`: common keys, config dir, defaults → `games.yaml` → `<game>.yaml` |
-| `internal/score/` | SQLite scores, `PRAGMA user_version` migrations, WAL |
+| `internal/score/` | `Best` (the record a game read and the rule for beating it), SQLite scores, `PRAGMA user_version` migrations, WAL |
 | `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1: `create.go`, `restore.go` (database), `restore_config.go` (`.yaml`), `archive.go`, `files.go` |
 | `internal/input/` | tcell events → typed events, on top of `cli-kit/input`: `Translate` (adds `P` pause and `?` help) and `Typing` (every printable rune, Backspace, paste) and `Placing` (`Translate` with space as `Place`, so `p` never drops a piece) |
 | `internal/loop/` | fixed tick, pause states (`running`/`paused`/`resuming`), injectable clock |
