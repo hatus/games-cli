@@ -244,18 +244,9 @@ que for colado não conta.
 
 ## Blocks
 
-```text
-╭────────────────┬─────────────────────────────╮
-│ · · · · · · · ·│ Pontos 1240   Recorde 3980  │
-│ · · · · · · · ·│ Linhas 17     Sequência x2  │
-│ · · · · · · · ·│                             │
-│██ · · · · ·██ ·│ >1<        2         3      │
-│████ ·▒▒ · ·██ ·│ ██        ██████    ██████  │
-│██████▒▒▒▒██████│ ████                ██████  │
-│██ ·██ ·████ ·██│                     ██████  │
-│ · ·██ · ·██ · ·│                             │
-╰────────────────┴─────────────────────────────╯
-```
+<p align="center">
+  <img src="docs/assets/blocks.gif" alt="O blocks do games-cli: peças encaixadas no tabuleiro, linhas completas sumindo e o recorde" width="720">
+</p>
 
 Encaixe as três peças da rodada no tabuleiro de 8 por 8. Linhas e colunas
 completas somem, e depois da terceira peça chegam outras três. As peças não giram,
@@ -384,6 +375,7 @@ make lint                        # go vet e golangci-lint
 make test                        # go test -race
 make sounds                      # regera os .wav de sounds/
 make gif                         # regrava GIFs e prints do README (precisa de vhs e python3)
+make gif GIFS=blocks             # só o de um jogo
 bash scripts/test-install.sh     # testa o install.sh contra um release local
 ```
 
