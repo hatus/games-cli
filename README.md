@@ -337,6 +337,30 @@ ouvir os sons do repositório.
 
 Convenções para agentes e contribuidores: [`AGENTS.md`](AGENTS.md).
 
+### cli-kit
+
+A base do terminal (telas, menu, configuração e som) vem do
+[`cli-kit`](https://github.com/hatus/cli-kit), na versão fixada em `go.mod`. O
+Dependabot abre o PR de atualização. Para atualizar à mão, veja antes as
+[releases](https://github.com/hatus/cli-kit/releases) (em `v0.x` uma versão
+minor pode quebrar a API) e rode:
+
+```bash
+go get github.com/hatus/cli-kit@vX.Y.Z
+go mod tidy
+make lint test
+```
+
+Para testar uma mudança local no kit, crie um `go.work` na pasta que contém os
+dois clones, fora dos repositórios (o app compila sem ele):
+
+```bash
+go work init ./cli-kit ./games-cli
+```
+
+Antes do PR, valide com a versão publicada (`GOWORK=off make lint test`). Não
+use `replace` no `go.mod`.
+
 ---
 
 ## Agradecimentos
