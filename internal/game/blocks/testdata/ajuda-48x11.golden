@@ -1,0 +1,35 @@
+╭───────── ╭─────── Atalhos ────────╮ ─────────╮
+│ · · · ·  │   ↑↓←→       mover     │ de 3980  │
+│ · · · ·  │   wasd/hjkl  mover     │ ncia x2  │
+│ · · · ·  │   1-3        peça      │          │
+│██ · · ·  │   Enter      soltar    │   3      │
+│████ ·▒▒  │   <space>    soltar    │  ██████  │
+│██████▒▒▒ │   q          sair      │  ██████  │
+│██ ·██ ·█ │   Ctrl+C     sai já    │  ██████  │
+│ · ·██ ·  │   ?/Esc      fecha     │          │
+╰───────── ╰────────────────────────╯ ─────────╯
+1-3 peça   Enter solta   ? atalhos   q sair     
+--- estilos
+..........a........bbbbbbbbb.........a..........
+.ccccccccca.aaabbbbaaaaaaaaaaaaaaaaa.adddeeeeaa.
+.ccccccccca.aaabbbbbbbbbaaaaaaaaaaaa.adddddeeaa.
+.ccccccccca.aaabbbaaaaaaaaaaaaaaaaaa.aaaaaaaaaa.
+.ffccccccca.aaabbbbbaaaaaaaaaaaaaaaa.aaadaaaaaa.
+.ffffccggca.aaabbbbbbbaaaaaaaaaaaaaa.aahhhhhhaa.
+.iijjkkggga.aaabaaaaaaaaaaaaaaaaaaaa.aahhhhhhaa.
+.ffccffccfa.aaabbbbbbaaaaaaaaaaaaaaa.aahhhhhhaa.
+.ccccffccca.aaabbbbbaaaaaaaaaaaaaaaa.aaaaaaaaaa.
+..........a..........................a..........
+bbbaddddaaabbbbbadddddaaabadddddddaaabaddddaaaaa
+. fg=#8A8A8A bg=black attr=0
+a fg=silver bg=black attr=0
+b fg=#FFD700 bg=black attr=1
+c fg=#303030 bg=black attr=0
+d fg=#808080 bg=black attr=0
+e fg=silver bg=black attr=1
+f fg=#5FAFFF bg=black attr=0
+g fg=#87D787 bg=black attr=0
+h fg=#D7875F bg=black attr=0
+i fg=#D0D0D0 bg=black attr=0
+j fg=#D7AF5F bg=black attr=0
+k fg=#AF87D7 bg=black attr=0

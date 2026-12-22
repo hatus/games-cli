@@ -1,0 +1,5 @@
+# conf/blocks.yaml — config do blocks. Sobrepõe o conf/games.yaml.
+# O install.sh copia este arquivo para conf/blocks.yaml (só se não existir).
+
+# Reproduz um som ao limpar linhas ou colunas, bater o recorde ou perder.
+sound: true

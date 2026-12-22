@@ -1,0 +1,44 @@
+Pontos 1273   Recorde 3980  
+     ╭────────────────╮     
+     │ · · · · · · · ·│     
+     │ · · · · · · · ·│     
+     │ · · · · · · · ·│     
+     │██ · · · · ·██ ·│     
+     │████ ·▒▒▒▒▒▒██ ·│     
+     │ · · · · · · · ·│     
+     │██ ·██ ·████ ·██│     
+     │ · ·██ · ·██ · ·│     
+     ╰────────────────╯     
+          >2<        3      
+          ██████    ██████  
+                    ██████  
+                    ██████  
+                            
+Enter solta  ?   q sair     
+--- estilos
+.......aaaabbb........aaaabb
+bbbbbccccccccccccccccccbbbbb
+bbbbbcddddddddddddddddcbbbbb
+bbbbbcddddddddddddddddcbbbbb
+bbbbbcddddddddddddddddcbbbbb
+bbbbbceeddddddddddeeddcbbbbb
+bbbbbceeeeddffffffeeddcbbbbb
+bbbbbcddddddddddddddddcbbbbb
+bbbbbceeddeeddeeeeddeecbbbbb
+bbbbbcddddeeddddeeddddcbbbbb
+bbbbbccccccccccccccccccbbbbb
+bbbbbbbbbbgggbbbbbbbb.bbbbbb
+bbbbbbbbbbeeeeeebbbbhhhhhhbb
+bbbbbbbbbbbbbbbbbbbbhhhhhhbb
+bbbbbbbbbbbbbbbbbbbbhhhhhhbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+gggggb.....bbgbbbgb....bbbbb
+. fg=#808080 bg=black attr=0
+a fg=silver bg=black attr=1
+b fg=silver bg=black attr=0
+c fg=#8A8A8A bg=black attr=0
+d fg=#303030 bg=black attr=0
+e fg=#5FAFFF bg=black attr=0
+f fg=#D75F5F bg=black attr=0
+g fg=#FFD700 bg=black attr=1
+h fg=#D7875F bg=black attr=0

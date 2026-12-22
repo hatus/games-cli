@@ -17,6 +17,7 @@
   <a href="#comandos">Comandos</a> ·
   <a href="#cobrinha">Cobrinha</a> ·
   <a href="#typer">Typer</a> ·
+  <a href="#blocks">Blocks</a> ·
   <a href="#configuração">Configuração</a> ·
   <a href="#recordes-backup-e-troca-de-máquina">Recordes</a> ·
   <a href="#perguntas-frequentes">FAQ</a> ·
@@ -42,10 +43,11 @@ recordes.
   `sudo` em `~/.local/bin`.
 - **Pausa sozinho.** Trocou de janela, a cobrinha para. Na volta, uma contagem
   de 3 segundos antes de seguir. No typer, o teste é cancelado.
+  O blocks é por turnos: espera por você.
 - **Recordes que mudam de máquina.** Ficam em SQLite local, e `games backup` /
   `games restore --merge` levam tudo para outro computador.
 - **Configuração dentro do jogo.** Na cobrinha, `c` abre o diálogo; no typer,
-  as opções ficam na tela. Só o que você mudou é gravado no YAML, e os
+  as opções ficam na tela. No blocks, só há o som, no `blocks.yaml`. Só o que você mudou é gravado no YAML, e os
   comentários do arquivo ficam.
 - **Instalador cuidadoso.** Confere o sha256, nunca sobrescreve um arquivo que
   não seja do games-cli nem a config que você editou.
@@ -63,6 +65,9 @@ games snake
 
 # Testa a digitação
 games typer
+
+# Encaixa peças, sem pressa
+games blocks
 ```
 
 O instalador baixa o último release, confere o sha256, instala em
@@ -106,7 +111,7 @@ Config fica em `~/.config/games-cli/`; recordes e sons, em
 | Comando | O que faz |
 |---|---|
 | `games` | menu para escolher o jogo |
-| `games <nome>` | joga (`games snake`, `games typer`) |
+| `games <nome>` | joga (`games snake`, `games typer`, `games blocks`) |
 | `games list` | jogos, um por linha: `nome<TAB>descrição` |
 | `games size <nome> <colunas> <linhas>` | colunas e linhas que o jogo usa num terminal desse tamanho |
 | `games scores [jogo]` | top 10 de cada jogo, ou de um |
@@ -198,6 +203,9 @@ player falhar, o jogo usa o alerta do terminal.
 O typer toca um som no fim do teste, ou outro quando o teste bate o recorde. Para
 silenciar, defina `sound: false` em `typer.yaml`.
 
+O blocks toca um som ao limpar linhas ou colunas, que sobe de tom com a sequência,
+e outro no fim. Para silenciar, defina `sound: false` em `blocks.yaml`.
+
 ---
 
 ## Typer
@@ -234,9 +242,57 @@ que for colado não conta.
 
 ---
 
+## Blocks
+
+```text
+╭────────────────┬─────────────────────────────╮
+│ · · · · · · · ·│ Pontos 1240   Recorde 3980  │
+│ · · · · · · · ·│ Linhas 17     Sequência x2  │
+│ · · · · · · · ·│                             │
+│██ · · · · ·██ ·│ >1<        2         3      │
+│████ ·▒▒ · ·██ ·│ ██        ██████    ██████  │
+│██████▒▒▒▒██████│ ████                ██████  │
+│██ ·██ ·████ ·██│                     ██████  │
+│ · ·██ · ·██ · ·│                             │
+╰────────────────┴─────────────────────────────╯
+```
+
+Encaixe as três peças da rodada no tabuleiro de 8 por 8. Linhas e colunas
+completas somem, e depois da terceira peça chegam outras três. As peças não giram,
+e não há relógio: largue no meio e volte quando quiser. O jogo acaba quando nenhuma
+das peças que restam cabe; toda rodada nova traz ao menos uma que cabe.
+
+- Cada célula posicionada vale 1 ponto.
+- Limpar 1, 2 ou 3 linhas ou colunas na mesma jogada vale 10, 30 ou 60 pontos, e
+  assim por diante.
+- Limpar em jogadas seguidas aumenta a sequência, que multiplica esses pontos.
+  Uma jogada que não limpa nada a zera.
+
+O `▒▒` mostra onde a peça vai cair, em vermelho se ela não cabe ali. Uma peça
+apagada não cabe em lugar nenhum.
+
+| Tecla | Ação |
+|---|---|
+| setas, WASD, hjkl | movem a peça |
+| `1` `2` `3` | escolhem a peça |
+| `Enter`, espaço | soltam a peça |
+| `?`, `Esc` | abre / fecha os atalhos (`Esc` fecha) |
+| `r` | joga de novo (no fim de jogo) |
+| `q` | sai (durante a partida, `Enter` confirma e grava os pontos, `Esc` cancela) |
+| `Ctrl+C` | sai na hora (grava os pontos) |
+
+O tabuleiro acompanha a janela: usa o maior tamanho que cabe, em quatro escalas, e
+muda na hora quando você redimensiona. O mínimo é um terminal de 48x11 ou de 28x17.
+
+Sair encerra a partida: ela não é
+guardada para depois. A duração gravada não conta o tempo sem foco (a não ser com
+`pause_on_focus_out: false`).
+
+---
+
 ## Configuração
 
-O `install.sh` cria `games.yaml`, `snake.yaml` e `typer.yaml` em
+O `install.sh` cria `games.yaml`, `snake.yaml`, `typer.yaml` e `blocks.yaml` em
 `${XDG_CONFIG_HOME:-~/.config}/games-cli/`, a partir dos exemplos
 `conf/*.yaml.example` (que também vêm no arquivo do release e documentam cada
 chave). Os `.yaml` são seus.

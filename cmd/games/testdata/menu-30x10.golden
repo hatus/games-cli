@@ -1,6 +1,6 @@
-                              
 ╭────────── games ───────────╮
 │                            │
+│   blocks       encaixe a…  │
 │   snake        cobrinha …  │
 │   typer        teste de …  │
 │                            │
@@ -9,18 +9,18 @@
 ╰────────────────────────────╯
                               
 --- estilos
+...........aaaaaaa............
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbccccccccccccccccccccccccbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbaaaaabddbbaaaaabdddbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
 ..............................
-aaaaaaaaaaabbbbbbbaaaaaaaaaaaa
-a............................a
-a..cccccccccccccccccccccccc..a
-a............................a
-a............................a
-a....bbbbb.dd..bbbbb.ddd.....a
-a............................a
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-..............................
-. fg=silver bg=black attr=0
-a fg=#8A8A8A bg=black attr=0
-b fg=#FFD700 bg=black attr=1
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+. fg=#8A8A8A bg=black attr=0
+a fg=#FFD700 bg=black attr=1
+b fg=silver bg=black attr=0
 c fg=black bg=#87D787 attr=1
 d fg=#808080 bg=black attr=0

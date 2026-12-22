@@ -1,0 +1,36 @@
+package blocks
+
+import (
+	"context"
+	"time"
+
+	"github.com/gdamore/tcell/v3"
+	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/cli-kit/runloop"
+
+	"github.com/hatus/games-cli/internal/game"
+	"github.com/hatus/games-cli/internal/input"
+)
+
+// Definition é o blocks, para o registro do `games`.
+func Definition() game.Game {
+	return game.Game{
+		Name:        gameName,
+		Description: "encaixe as peças e complete linhas e colunas",
+		Schema:      Schema(),
+		Size:        size,
+		Play:        play,
+	}
+}
+
+// play joga até a pessoa sair; true se a tela fechou (EOF).
+func play(ctx context.Context, screen tcell.Screen, env game.Env) (gone bool) {
+	session := newSession(canvas.New(screen), env, deps{
+		now: time.Now,
+		beep: func() {
+			_ = screen.Beep()
+		},
+	})
+	defer session.Close()
+	return runloop.Run(ctx, screen, session, input.Placing)
+}

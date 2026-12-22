@@ -1,0 +1,43 @@
+Pontos 1240   Recorde 3980  
+     ╭────────────────╮     
+     │ · · · · · · · ·│     
+ ╭──────── Sair? ─────────╮ 
+ │                        │ 
+ │   1240 pontos serão    │ 
+ │        salvos.         │ 
+ │                        │ 
+ │   Enter      Sair      │ 
+ │   Esc        Voltar    │ 
+ │   p/<space>  Voltar    │ 
+>│                        │ 
+█╰────────────────────────╯ 
+████                ██████  
+                    ██████  
+                            
+Enter solta  ?   q sair     
+--- estilos
+.......aaaabbb........aaaabb
+bbbbbccccccccccccccccccbbbbb
+bbbbbcddddddddddddddddcbbbbb
+bccccccccceeeeeeeccccccccccb
+bcbbbbbbbbbbbbbbbbbbbbbbbbcb
+bcbbbbbbbbbbbbbbbbbbbbbbbbcb
+bcbbbbbbbbbbbbbbbbbbbbbbbbcb
+bcbbbbbbbbbbbbbbbbbbbbbbbbcb
+bcbbbeeeeebbbbbbbbbbbbbbbbcb
+bcbbbeeebbbbbbbbbbbbbbbbbbcb
+bcbbbeeeeeeeeebbbbbbbbbbbbcb
+ecbbbbbbbbbbbbbbbbbbbbbbbbcb
+fccccccccccccccccccccccccccb
+ffffbbbbbbbbbbbbbbbbggggggbb
+bbbbbbbbbbbbbbbbbbbbggggggbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+eeeeeb.....bbebbbeb....bbbbb
+. fg=#808080 bg=black attr=0
+a fg=silver bg=black attr=1
+b fg=silver bg=black attr=0
+c fg=#8A8A8A bg=black attr=0
+d fg=#303030 bg=black attr=0
+e fg=#FFD700 bg=black attr=1
+f fg=#87D787 bg=black attr=0
+g fg=#D7875F bg=black attr=0

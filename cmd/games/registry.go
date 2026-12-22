@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hatus/games-cli/internal/game"
+	"github.com/hatus/games-cli/internal/game/blocks"
 	"github.com/hatus/games-cli/internal/game/snake"
 	"github.com/hatus/games-cli/internal/game/typer"
 )
@@ -27,7 +28,7 @@ type registry []game.Game
 // builtinGames são os jogos que acompanham o `games`. Para somar um jogo,
 // acrescente-o aqui.
 func builtinGames() []game.Game {
-	return []game.Game{snake.Definition(), typer.Definition()}
+	return []game.Game{blocks.Definition(), snake.Definition(), typer.Definition()}
 }
 
 func newRegistry(games ...game.Game) registry {

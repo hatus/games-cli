@@ -1,0 +1,42 @@
+Pontos 1240   Recorde 3980  
+     ╭────────────────╮     
+ ╭─────── Atalhos ────────╮ 
+ │                        │ 
+ │   ↑↓←→       mover     │ 
+ │   wasd/hjkl  mover     │ 
+ │   1-3        peça      │ 
+ │   Enter      soltar    │ 
+ │   <space>    soltar    │ 
+ │   q          sair      │ 
+ │   Ctrl+C     sai já    │ 
+>│   ?/Esc      fecha     │ 
+█│                        │ 
+█╰────────────────────────╯ 
+                    ██████  
+                            
+Enter solta  ?   q sair     
+--- estilos
+.......aaaabbb........aaaabb
+bbbbbccccccccccccccccccbbbbb
+bccccccccdddddddddcccccccccb
+bcbbbbbbbbbbbbbbbbbbbbbbbbcb
+bcbbbddddbbbbbbbbbbbbbbbbbcb
+bcbbbdddddddddbbbbbbbbbbbbcb
+bcbbbdddbbbbbbbbbbbbbbbbbbcb
+bcbbbdddddbbbbbbbbbbbbbbbbcb
+bcbbbdddddddbbbbbbbbbbbbbbcb
+bcbbbdbbbbbbbbbbbbbbbbbbbbcb
+bcbbbddddddbbbbbbbbbbbbbbbcb
+dcbbbdddddbbbbbbbbbbbbbbbbcb
+ecbbbbbbbbbbbbbbbbbbbbbbbbcb
+eccccccccccccccccccccccccccb
+bbbbbbbbbbbbbbbbbbbbffffffbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+dddddb.....bbdbbbdb....bbbbb
+. fg=#808080 bg=black attr=0
+a fg=silver bg=black attr=1
+b fg=silver bg=black attr=0
+c fg=#8A8A8A bg=black attr=0
+d fg=#FFD700 bg=black attr=1
+e fg=#87D787 bg=black attr=0
+f fg=#D7875F bg=black attr=0
