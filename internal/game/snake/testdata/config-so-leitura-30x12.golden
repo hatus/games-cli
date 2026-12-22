@@ -1,0 +1,31 @@
+╭────── Configurações ───────╮
+│   Tabuleiro     ‹ auto ›   │
+│   Atravessa parede   [ ]   │
+│ ▸ Som                [x]   │
+│   Vel. ini       ‹   8 ›   │
+│   Vel. máx       ‹  15 ›   │
+│ Fruta, nível e fim; vale   │
+│ na hora.                   │
+│ Configuração só leitura.   │
+│ <space>/p marca            │
+│ Enter ok  Esc/q sai        │
+╰────────────────────────────╯
+--- estilos
+.......aaaaaaaaaaaaaaa........
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bccccccccccccccccccccccccbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bddddddddddddddddddddddddbbb.
+.bddddddddbbbbbbbbbbbbbbbbbbb.
+.beeeeeeeeeeeeeeeeeeeeeeeebbb.
+.baaaaaaaaabdddddbbbbbbbbbbbb.
+.baaaaabddbbaaaaabdddbbbbbbbb.
+..............................
+. fg=#8A8A8A bg=black attr=0
+a fg=#FFD700 bg=black attr=1
+b fg=silver bg=black attr=0
+c fg=black bg=#87D787 attr=1
+d fg=#808080 bg=black attr=0
+e fg=#D75F5F bg=black attr=1

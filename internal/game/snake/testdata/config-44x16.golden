@@ -1,0 +1,38 @@
+╭───────────── Configurações ──────────────╮
+│                                          │
+│ ▸ Tabuleiro          ‹ auto ›            │
+│   Atravessa parede   [ ]                 │
+│   Som                [ ]                 │
+│   Velocidade inicial ◂━─────────   8 ▸   │
+│   Velocidade máxima  ◂━━────────  15 ▸   │
+├──────────────────────────────────────────┤
+│ auto segue a janela.                     │
+├──────────────────────────────────────────┤
+│ ↑↓ escolhe   ←→ muda                     │
+│ <space>/p troca                          │
+│ Enter salvar   Esc/q cancelar            │
+│                                          │
+╰──────────────────────────────────────────╯
+                                            
+--- estilos
+..............aaaaaaaaaaaaaaa...............
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bccccccccccccccccccccccccccccccccccccccbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+............................................
+.bddddddddddddddddddddbbbbbbbbbbbbbbbbbbbbb.
+............................................
+.baabdddddddbbbaabddddbbbbbbbbbbbbbbbbbbbbb.
+.baaaaaaaaabdddddbbbbbbbbbbbbbbbbbbbbbbbbbb.
+.baaaaabddddddbbbaaaaabddddddddbbbbbbbbbbbb.
+.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+............................................
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+. fg=#8A8A8A bg=black attr=0
+a fg=#FFD700 bg=black attr=1
+b fg=silver bg=black attr=0
+c fg=black bg=#87D787 attr=1
+d fg=#808080 bg=black attr=0
