@@ -160,6 +160,7 @@ func (s *Session) drop() {
 	if !ok {
 		return
 	}
+	s.sound.Play(sound.Snap)
 	if s.game.IsOver() {
 		s.finish()
 		return

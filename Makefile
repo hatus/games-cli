@@ -4,6 +4,8 @@
 DEV := .dev
 # gravação dos GIFs do README: binário, config e banco descartáveis
 DEMO := $(DEV)/demo
+# jogos gravados; GIFS=blocks regrava só um
+GIFS ?= snake typer blocks
 
 .DEFAULT_GOAL := help
 .PHONY: help dev test lint sounds gif
@@ -36,7 +38,7 @@ gif: ## regrava os GIFs e os prints do README (precisa de vhs e python3)
 	go build -o $(DEMO)/games ./cmd/games
 	@cp scripts/demo/games $(DEMO)/bin/games
 	@cp scripts/demo/*.yaml $(DEMO)/conf/
-	for game in snake typer; do \
+	for game in $(GIFS); do \
 		PATH="$(CURDIR)/$(DEMO)/bin:$$PATH" GAMES_CLI_CONF="$(CURDIR)/$(DEMO)/conf" \
 			GAMES_CLI_DB="$(CURDIR)/$(DEMO)/scores.db" vhs scripts/demo/$$game.tape || exit 1; \
 	done

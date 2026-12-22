@@ -59,9 +59,9 @@ b fg=silver bg=black attr=0
 c fg=#808080 bg=black attr=0
 d fg=silver bg=black attr=1
 e fg=#FFD700 bg=black attr=1
-f fg=#87D787 bg=black attr=0
-g fg=#5FAFFF bg=black attr=0
-h fg=#D7875F bg=black attr=0
-i fg=#D0D0D0 bg=black attr=0
-j fg=#D7AF5F bg=black attr=0
-k fg=#AF87D7 bg=black attr=0
+f fg=#5FD700 bg=black attr=0
+g fg=#0087FF bg=black attr=0
+h fg=#FF8700 bg=black attr=0
+i fg=#EEEEEE bg=black attr=0
+j fg=#FFD700 bg=black attr=0
+k fg=#AF5FFF bg=black attr=0

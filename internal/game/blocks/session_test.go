@@ -256,7 +256,7 @@ func TestGameOverRecordsAndRestarts(t *testing.T) {
 	if f.session.over == nil || !f.session.over.NewBest {
 		t.Fatalf("fim de jogo %+v, quero um recorde", f.session.over)
 	}
-	if !slices.Equal(f.sound.played, []sound.Effect{sound.Record}) {
+	if !slices.Equal(f.sound.played, []sound.Effect{sound.Snap, sound.Record}) {
 		t.Errorf("sons %v", f.sound.played)
 	}
 	if f.send(input.Enter, input.Help); f.session.modal != noModal {
@@ -294,6 +294,15 @@ func TestRecordFromAnotherTerminalCounts(t *testing.T) {
 	}
 }
 
+func TestSnapOnlyWhenThePieceFits(t *testing.T) {
+	f := newFixture(t, options{})
+	f.send(input.Enter, input.Enter) // a segunda cai sobre a primeira
+	f.send(input.Right, input.Place)
+	if want := []sound.Effect{sound.Snap, sound.Snap}; !slices.Equal(f.sound.played, want) {
+		t.Errorf("sons %v, quero %v", f.sound.played, want)
+	}
+}
+
 func TestClearSoundFollowsTheStreak(t *testing.T) {
 	f := newFixture(t, options{})
 	for range 2 {
@@ -301,7 +310,7 @@ func TestClearSoundFollowsTheStreak(t *testing.T) {
 		f.session.cursor = Point{}
 		f.send(input.Enter)
 	}
-	if want := []sound.Effect{sound.Eat(1), sound.Eat(2)}; !slices.Equal(f.sound.played, want) {
+	if want := []sound.Effect{sound.Snap, sound.Eat(1), sound.Snap, sound.Eat(2)}; !slices.Equal(f.sound.played, want) {
 		t.Errorf("sons %v, quero %v", f.sound.played, want)
 	}
 }
