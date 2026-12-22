@@ -59,6 +59,6 @@ b fg=silver bg=black attr=0
 c fg=#808080 bg=black attr=0
 d fg=silver bg=black attr=1
 e fg=#FFD700 bg=black attr=1
-f fg=#5FAFFF bg=black attr=0
-g fg=#D7875F bg=black attr=0
-h fg=#D75F5F bg=black attr=0
+f fg=#0087FF bg=black attr=0
+g fg=#FF8700 bg=black attr=0
+h fg=#FF0000 bg=black attr=0

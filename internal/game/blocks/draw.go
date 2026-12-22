@@ -63,20 +63,20 @@ func layoutFor(cols, rows int) (layout, bool) {
 // Estilos do tabuleiro.
 var (
 	floorStyle   = tcell.StyleDefault.Foreground(tcell.PaletteColor(236))
-	blockedStyle = tcell.StyleDefault.Foreground(tcell.PaletteColor(167))
+	blockedStyle = tcell.StyleDefault.Foreground(tcell.PaletteColor(196))
 	stuckStyle   = tcell.StyleDefault.Foreground(tcell.PaletteColor(240))
 	valueStyle   = tcell.StyleDefault.Bold(true)
 )
 
 // palette é a cor de cada família de peças.
 var palette = map[Color]tcell.Style{
-	SingleColor:    tcell.StyleDefault.Foreground(tcell.PaletteColor(252)),
-	LineColor:      tcell.StyleDefault.Foreground(tcell.PaletteColor(75)),
-	SquareColor:    tcell.StyleDefault.Foreground(tcell.PaletteColor(179)),
-	RectangleColor: tcell.StyleDefault.Foreground(tcell.PaletteColor(140)),
-	BigSquareColor: tcell.StyleDefault.Foreground(tcell.PaletteColor(173)),
-	CornerColor:    tcell.StyleDefault.Foreground(tcell.PaletteColor(114)),
-	BigCornerColor: tcell.StyleDefault.Foreground(tcell.PaletteColor(80)),
+	SingleColor:    tcell.StyleDefault.Foreground(tcell.PaletteColor(255)),
+	LineColor:      tcell.StyleDefault.Foreground(tcell.PaletteColor(33)),
+	SquareColor:    tcell.StyleDefault.Foreground(tcell.PaletteColor(220)),
+	RectangleColor: tcell.StyleDefault.Foreground(tcell.PaletteColor(135)),
+	BigSquareColor: tcell.StyleDefault.Foreground(tcell.PaletteColor(208)),
+	CornerColor:    tcell.StyleDefault.Foreground(tcell.PaletteColor(76)),
+	BigCornerColor: tcell.StyleDefault.Foreground(tcell.PaletteColor(44)),
 }
 
 // Draw desenha o quadro inteiro.
