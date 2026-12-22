@@ -203,8 +203,8 @@ player falhar, o jogo usa o alerta do terminal.
 O typer toca um som no fim do teste, ou outro quando o teste bate o recorde. Para
 silenciar, defina `sound: false` em `typer.yaml`.
 
-O blocks toca um som ao limpar linhas ou colunas, que sobe de tom com a sequência,
-e outro no fim. Para silenciar, defina `sound: false` em `blocks.yaml`.
+O blocks toca um som quando a peça encaixa, outro ao limpar linhas ou colunas, que
+sobe de tom com a sequência, e outro no fim. Para silenciar, defina `sound: false` em `blocks.yaml`.
 
 ---
 
