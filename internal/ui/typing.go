@@ -3,7 +3,7 @@ package ui
 import (
 	"fmt"
 
-	"github.com/hatus/games-cli/internal/canvas"
+	"github.com/hatus/cli-kit/canvas"
 )
 
 // TypingResult é o fim de um teste de digitação.

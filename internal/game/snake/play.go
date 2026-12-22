@@ -5,8 +5,9 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/cli-kit/runloop"
 
-	"github.com/hatus/games-cli/internal/canvas"
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/input"
 )
@@ -31,5 +32,5 @@ func play(ctx context.Context, screen tcell.Screen, env game.Env) (gone bool) {
 		},
 	})
 	defer session.Close()
-	return game.Run(ctx, screen, session, input.Translate)
+	return runloop.Run(ctx, screen, session, input.Translate)
 }

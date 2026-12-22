@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/hatus/cli-kit/canvas"
 
-	"github.com/hatus/games-cli/internal/canvas"
 	"github.com/hatus/games-cli/internal/input"
 )
 

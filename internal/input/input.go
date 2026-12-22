@@ -1,35 +1,45 @@
-// Package input traduz os eventos do tcell nos eventos dos jogos. A leitura do
-// tty e o reconhecimento das sequências de escape ficam com o tcell.
+// Package input são os eventos dos jogos: os do cli-kit, mais a pausa por P, a
+// ajuda por ? e os de quem digita texto.
 package input
 
-import "github.com/gdamore/tcell/v3"
+import (
+	"github.com/gdamore/tcell/v3"
+	kit "github.com/hatus/cli-kit/input"
+)
 
 // Kind é o que o jogador fez.
-type Kind int
+type Kind = kit.Kind
 
-// Eventos dos jogos.
+// Event é um evento do jogo.
+type Event = kit.Event
+
+// Eventos que o cli-kit já traduz.
 const (
-	Up Kind = iota + 1
-	Down
-	Left
-	Right
-	PauseToggle // p ou espaço
-	Pause       // P: só pausa
-	Quit        // q
-	Interrupt   // Ctrl+C
-	Restart     // r
-	Enter
-	Esc
-	Help // ?
-	FocusIn
-	FocusOut
-	Char     // outro caractere imprimível, em Event.Rune
-	EOF      // o terminal sumiu
-	Settings // c: configurações
-	PageUp
-	PageDown
-	Home
-	End
+	Up          = kit.Up
+	Down        = kit.Down
+	Left        = kit.Left
+	Right       = kit.Right
+	PauseToggle = kit.PauseToggle
+	Quit        = kit.Quit
+	Interrupt   = kit.Interrupt
+	Restart     = kit.Restart
+	Enter       = kit.Enter
+	Esc         = kit.Esc
+	FocusIn     = kit.FocusIn
+	FocusOut    = kit.FocusOut
+	Char        = kit.Char
+	EOF         = kit.EOF
+	Settings    = kit.Settings
+	PageUp      = kit.PageUp
+	PageDown    = kit.PageDown
+	Home        = kit.Home
+	End         = kit.End
+)
+
+// Eventos só dos jogos.
+const (
+	Pause Kind = kit.Custom + iota // P: só pausa
+	Help                           // ?
 
 	// só no Typing, para quem digita texto
 	Backspace
@@ -40,81 +50,17 @@ const (
 	Records // Ctrl+R: recordes
 )
 
-// Event é um evento do jogo.
-type Event struct {
-	Kind Kind
-	Rune rune // só em Char
-}
+var runes = gameRunes()
 
-var keys = map[tcell.Key]Kind{
-	tcell.KeyPgUp:  PageUp,
-	tcell.KeyPgDn:  PageDown,
-	tcell.KeyHome:  Home,
-	tcell.KeyEnd:   End,
-	tcell.KeyUp:    Up,
-	tcell.KeyDown:  Down,
-	tcell.KeyLeft:  Left,
-	tcell.KeyRight: Right,
-	tcell.KeyEnter: Enter,
-	tcell.KeyCtrlJ: Enter, // é como o \n chega
-	tcell.KeyEsc:   Esc,
-	tcell.KeyCtrlC: Interrupt,
-}
-
-var runes = map[rune]Kind{
-	'w': Up, 'W': Up, 'k': Up, 'K': Up,
-	's': Down, 'S': Down, 'j': Down, 'J': Down,
-	'a': Left, 'A': Left, 'h': Left, 'H': Left,
-	'd': Right, 'D': Right, 'l': Right, 'L': Right,
-	'p': PauseToggle, ' ': PauseToggle, 'P': Pause,
-	'q': Quit, 'Q': Quit,
-	'r': Restart, 'R': Restart,
-	'?': Help,
-	'c': Settings, 'C': Settings,
+func gameRunes() map[rune]Kind {
+	keys := kit.DefaultRunes()
+	keys['P'] = Pause
+	keys['?'] = Help
+	return keys
 }
 
 // Translate diz que evento do jogo é event; falso quando o jogo o ignora. Um event
 // nil é o canal de eventos fechado.
 func Translate(event tcell.Event) (Event, bool) {
-	switch typed := event.(type) {
-	case nil, *tcell.EventError:
-		return Event{Kind: EOF}, true
-	case *tcell.EventFocus:
-		if typed.Focused {
-			return Event{Kind: FocusIn}, true
-		}
-		return Event{Kind: FocusOut}, true
-	case *tcell.EventKey:
-		return key(typed)
-	}
-	return Event{}, false
-}
-
-func key(event *tcell.EventKey) (Event, bool) {
-	if !event.Pressed() {
-		return Event{}, false
-	}
-	if event.Key() != tcell.KeyRune {
-		kind, ok := keys[event.Key()]
-		return Event{Kind: kind}, ok
-	}
-	text := []rune(event.Str())
-	if len(text) != 1 {
-		return Event{}, false
-	}
-	char := text[0]
-	// o Ctrl+C também chega como letra quando há outro modificador junto
-	if event.Modifiers()&tcell.ModCtrl != 0 {
-		if char == 'c' || char == 'C' {
-			return Event{Kind: Interrupt}, true
-		}
-		return Event{}, false
-	}
-	if kind, ok := runes[char]; ok {
-		return Event{Kind: kind}, true
-	}
-	if char > ' ' && char <= '~' {
-		return Event{Kind: Char, Rune: char}, true
-	}
-	return Event{}, false
+	return kit.TranslateWith(event, runes)
 }
