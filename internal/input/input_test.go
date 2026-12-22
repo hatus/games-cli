@@ -7,8 +7,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
-
-	"github.com/hatus/games-cli/internal/screentest"
+	"github.com/hatus/cli-kit/screentest"
 )
 
 func runeKey(s string, mod tcell.ModMask) *tcell.EventKey {

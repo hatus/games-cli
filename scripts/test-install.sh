@@ -5,6 +5,8 @@
 #
 # Uso: scripts/test-install.sh   (precisa de go, curl e tar)
 set -u
+# compila como no release; defina GOWORK para testar contra um cli-kit local
+export GOWORK="${GOWORK:-off}"
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 work=$(mktemp -d)

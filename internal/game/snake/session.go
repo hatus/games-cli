@@ -4,7 +4,8 @@ import (
 	"maps"
 	"time"
 
-	"github.com/hatus/games-cli/internal/canvas"
+	"github.com/hatus/cli-kit/canvas"
+
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/loop"

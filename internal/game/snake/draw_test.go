@@ -5,8 +5,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/hatus/games-cli/internal/canvas"
-	"github.com/hatus/games-cli/internal/screentest"
+	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/cli-kit/screentest"
 )
 
 // rows são as linhas da tela como texto; a segunda coluna de um glifo largo

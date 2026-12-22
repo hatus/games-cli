@@ -21,10 +21,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/hatus/cli-kit/xdg"
 	"modernc.org/sqlite" // registra o driver "sqlite", sem CGO
 	sqlite3 "modernc.org/sqlite/lib"
-
-	"github.com/hatus/games-cli/internal/xdg"
 )
 
 // migrations[i] leva o banco da versão i para i+1.
@@ -58,7 +57,7 @@ func DefaultPath() string {
 	if path := os.Getenv("GAMES_CLI_DB"); path != "" {
 		return path
 	}
-	return filepath.Join(xdg.DataDir(), "scores.db")
+	return filepath.Join(xdg.DataDir("games-cli"), "scores.db")
 }
 
 // OpenDB abre o arquivo com busy_timeout e WAL, sem migrar. Usa uma conexão

@@ -8,14 +8,14 @@ import (
 
 	"github.com/gdamore/tcell/v3"
 	"github.com/gdamore/tcell/v3/vt"
+	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/cli-kit/screentest"
 
-	"github.com/hatus/games-cli/internal/canvas"
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/loop"
 	"github.com/hatus/games-cli/internal/score"
-	"github.com/hatus/games-cli/internal/screentest"
 	"github.com/hatus/games-cli/internal/sound"
 	"github.com/hatus/games-cli/internal/ui"
 )
