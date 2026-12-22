@@ -8,3 +8,5 @@ conf/*.yaml.bak-*
 /games
 # config e banco do make dev
 /.dev/
+# handoff local entre sessões de agentes
+/.agent-handoff.md
