@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/hatus/games-cli/compare/v0.5.0...v0.5.1) (2026-12-22)
+
+
+### Correções
+
+* **deps:** sobe o Go para 1.27.5 por causa da GO-2026-7038 ([#17](https://github.com/hatus/games-cli/issues/17)) ([6358658](https://github.com/hatus/games-cli/commit/6358658a7e517cf84140cffb72019d85603d7727))
+
 ## [0.5.0](https://github.com/hatus/games-cli/compare/v0.4.0...v0.5.0) (2026-12-17)
 
 
