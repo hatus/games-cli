@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,14 +47,16 @@ func sizedScreen(size [2]int, terms chan<- vt.MockTerm) func() (tcell.Screen, er
 	}
 }
 
-// waitForStableScreen espera o quadro aparecer e parar de mudar.
+// waitForStableScreen espera aparecer texto e o quadro parar de mudar: antes do
+// menu a tela já está limpa, e num runner lento ela fica parada assim.
 func waitForStableScreen(term vt.MockTerm, size [2]int) {
-	blank := snapshot.Take(vt.NewMockTerm(vt.MockOptSize{X: vt.Col(size[0]), Y: vt.Row(size[1])}), size[0], size[1])
 	last := ""
-	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); {
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
 		time.Sleep(100 * time.Millisecond)
 		now := snapshot.Take(term, size[0], size[1])
-		if now == last && now != blank {
+		text, _, _ := strings.Cut(now, "--- estilos")
+		hasText := strings.TrimSpace(text) != ""
+		if now == last && hasText {
 			return
 		}
 		last = now
