@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/hatus/games-cli/compare/v0.5.1...v0.6.0) (2026-12-22)
+
+
+### Funcionalidades
+
+* **blocks:** adiciona quebra-cabeça de encaixar peças ([#19](https://github.com/hatus/games-cli/issues/19)) ([513545e](https://github.com/hatus/games-cli/commit/513545e030282495f7bec60cbbc95961d1c22f80))
+
 ## [0.5.1](https://github.com/hatus/games-cli/compare/v0.5.0...v0.5.1) (2026-12-22)
 
 
