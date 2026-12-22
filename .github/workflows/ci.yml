@@ -35,3 +35,13 @@ jobs:
       - name: shellcheck
         if: runner.os == 'Linux'
         run: shellcheck install.sh scripts/*.sh
+
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      # Go do go.mod, o mesmo que compila o release. O padrão da action é o
+      # "stable", que esconderia uma falha da stdlib presente nos binários.
+      - uses: golang/govulncheck-action@v1
+        with:
+          go-version-input: ""
+          go-version-file: go.mod

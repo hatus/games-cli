@@ -1,6 +1,6 @@
 module github.com/hatus/games-cli
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/gdamore/tcell/v3 v3.6.0
