@@ -8,8 +8,7 @@ import (
 	"github.com/gdamore/tcell/v3"
 	"github.com/hatus/cli-kit/canvas"
 	"github.com/hatus/cli-kit/screentest"
-
-	"github.com/hatus/games-cli/internal/input"
+	"github.com/hatus/cli-kit/tui"
 )
 
 func newCanvas(t *testing.T, cols, rows int) canvas.Canvas {
@@ -47,27 +46,18 @@ func noEllipsis(t *testing.T, target canvas.Canvas, what string) {
 	}
 }
 
-func TestSmall(t *testing.T) {
-	target := newCanvas(t, 40, 12)
-	TooSmall(target, 60, 20)
-	match(t, target, `Terminal pequeno`, "aviso")
-	match(t, target, `Precisa 60x20`, "tamanho necessário")
-	match(t, target, `Atual 40x12`, "tamanho atual")
-	match(t, target, `q sair`, "saída")
-}
-
 func TestCountdownBox(t *testing.T) {
 	target := newCanvas(t, 40, 10)
-	CountdownBox(target, Area{}, 3, true)
+	CountdownBox(target, tui.Area{}, 3, true)
 	match(t, target, `Começa em 3`, "início")
 	target.Clear()
-	CountdownBox(target, Area{}, 2, false)
+	CountdownBox(target, tui.Area{}, 2, false)
 	match(t, target, `Retoma em 2`, "retomada")
 }
 
 func TestBoxInShiftedArea(t *testing.T) {
 	target := newCanvas(t, 80, 24)
-	CountdownBox(target, Area{X: 15, Width: 20}, 2, true)
+	CountdownBox(target, tui.Area{X: 15, Width: 20}, 2, true)
 	var left, right int
 	for line := range strings.SplitSeq(text(target), "\n") {
 		if !strings.Contains(line, "Começa em 2") {
@@ -87,15 +77,15 @@ func TestBoxInShiftedArea(t *testing.T) {
 		t.Errorf("contagem descentralizada: bordas em %d e %d", left, right)
 	}
 	target.Clear()
-	PauseBox(target, Area{X: 15, Width: 20}, false)
+	PauseBox(target, tui.Area{X: 15, Width: 20}, false)
 	match(t, target, `p/<space> +Voltar`, "retomada na pausa estreita")
 	match(t, target, `q +Sair`, "saída na pausa estreita")
 }
 
 // o menor terminal: 12 linhas, com um tabuleiro de 20 colunas
-func smallest(t *testing.T) (canvas.Canvas, Area) {
+func smallest(t *testing.T) (canvas.Canvas, tui.Area) {
 	t.Helper()
-	return newCanvas(t, 22, 12), Area{X: 1, Width: 20}
+	return newCanvas(t, 22, 12), tui.Area{X: 1, Width: 20}
 }
 
 func TestHelpBox(t *testing.T) {
@@ -128,7 +118,7 @@ func TestPauseAndQuitBoxes(t *testing.T) {
 func TestGameOver(t *testing.T) {
 	target := newCanvas(t, 60, 30)
 	target.Text(0, 0, "Top 10", tcell.StyleDefault)
-	GameOver(target, Area{X: 4, Width: 20}, Result{Score: 7, NewBest: true})
+	GameOver(target, tui.Area{X: 4, Width: 20}, Result{Score: 7, NewBest: true})
 	match(t, target, `^Top 10`, "preserva o que estava atrás")
 	match(t, target, `G A M E[\s\S]*O V E R[\s\S]*Pontos 7[\s\S]*Novo recorde[\s\S]*r +Recomeçar[\s\S]*q +Sair`, "resultado")
 
@@ -169,7 +159,7 @@ func TestGameOverShrinks(t *testing.T) {
 		{3, `r q`, "Recomeçar"},
 	} {
 		target := newCanvas(t, 22, tc.rows)
-		GameOver(target, Area{}, Result{Score: 5, NewBest: true})
+		GameOver(target, tui.Area{}, Result{Score: 5, NewBest: true})
 		match(t, target, tc.present, "tela baixa")
 		if strings.Contains(text(target), tc.absent) {
 			t.Errorf("%d linhas: sobrou %q\n%s", tc.rows, tc.absent, text(target))
@@ -180,62 +170,12 @@ func TestGameOverShrinks(t *testing.T) {
 func TestTinyScreensDoNotPanic(t *testing.T) {
 	for _, size := range [][2]int{{1, 1}, {2, 2}, {5, 1}, {1, 5}, {3, 3}} {
 		target := newCanvas(t, size[0], size[1])
-		for _, area := range []Area{{}, {X: 0, Width: 1}} {
+		for _, area := range []tui.Area{{}, {X: 0, Width: 1}} {
 			PauseBox(target, area, true)
 			CountdownBox(target, area, 3, true)
 			HelpBox(target, area)
 			QuitBox(target, area, 1, false)
 			GameOver(target, area, Result{})
-		}
-		TooSmall(target, 22, 12)
-		Menu(target, "games", []Item{{"snake", "cobrinha"}}, 0)
-	}
-}
-
-func TestMenu(t *testing.T) {
-	target := newCanvas(t, 60, 12)
-	Menu(target, "games", []Item{{"snake", "cobrinha"}, {"outro", ""}}, 1)
-	match(t, target, `games[\s\S]*snake +cobrinha[\s\S]*outro[\s\S]*↑↓ escolhe +Enter/→ joga +1-9 direto +q/Esc sai`, "itens")
-
-	selected := 0
-	cols, rows := target.Size()
-	for y := range rows {
-		for x := range cols {
-			if _, style, _ := target.At(x, y); style == Selected {
-				selected++
-			}
-		}
-	}
-	// " %-12s %s " com o detalhe mais longo: a faixa cobre a linha inteira
-	if want := len(" snake        cobrinha "); selected != want {
-		t.Errorf("faixa do selecionado com %d colunas, quero %d", selected, want)
-	}
-}
-
-func TestMenuKey(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		ev       input.Event
-		selected int
-		want     int
-		choice   Choice
-	}{
-		{"cima dá a volta", input.Event{Kind: input.Up}, 0, 2, Choosing},
-		{"baixo dá a volta", input.Event{Kind: input.Down}, 2, 0, Choosing},
-		{"enter", input.Event{Kind: input.Enter}, 1, 1, Chosen},
-		{"direita", input.Event{Kind: input.Right}, 1, 1, Chosen},
-		{"dígito", input.Event{Kind: input.Char, Rune: '3'}, 0, 2, Chosen},
-		{"dígito sem item", input.Event{Kind: input.Char, Rune: '4'}, 1, 1, Choosing},
-		{"zero", input.Event{Kind: input.Char, Rune: '0'}, 1, 1, Choosing},
-		{"q", input.Event{Kind: input.Quit}, 1, 1, Cancelled},
-		{"ctrl+c", input.Event{Kind: input.Interrupt}, 1, 1, Cancelled},
-		{"esc", input.Event{Kind: input.Esc}, 1, 1, Cancelled},
-		{"eof", input.Event{Kind: input.EOF}, 1, 1, Cancelled},
-		{"outro", input.Event{Kind: input.Help}, 1, 1, Choosing},
-	} {
-		got, choice := MenuKey(tc.ev, tc.selected, 3)
-		if got != tc.want || choice != tc.choice {
-			t.Errorf("%s: %d e %d, quero %d e %d", tc.name, got, choice, tc.want, tc.choice)
 		}
 	}
 }

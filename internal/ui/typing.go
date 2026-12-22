@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/cli-kit/tui"
 )
 
 // TypingResult é o fim de um teste de digitação.
@@ -17,32 +18,28 @@ type TypingResult struct {
 // TypingBox mostra o resultado do teste. Sem altura, saem primeiro as letras e o
 // modo, depois o ppm bruto e o aviso de recorde, e por fim a precisão vai para a
 // linha do ppm.
-func TypingBox(canvas canvas.Canvas, area Area, result TypingResult) {
-	speed := []row{{text: fmt.Sprintf("%d ppm", result.WPM), style: Title}}
+func TypingBox(canvas canvas.Canvas, area tui.Area, result TypingResult) {
+	speed := []tui.Row{{Text: fmt.Sprintf("%d ppm", result.WPM), Style: tui.Title}}
 	if result.NewBest {
-		speed = append(speed, row{text: "Novo recorde!", style: won})
+		speed = append(speed, tui.Row{Text: "Novo recorde!", Style: won})
 	}
-	accuracy := say(fmt.Sprintf("Precisão %d%%", result.Accuracy))
-	raw := say(fmt.Sprintf("Bruto %d ppm", result.Raw))
-	letters := []row{
-		say(fmt.Sprintf("certas %d · erradas %d", result.Correct, result.Wrong)),
-		say(fmt.Sprintf("a mais %d · faltou %d", result.Extra, result.Missed)),
-		{text: result.Mode, style: Dim},
+	accuracy := tui.Say(fmt.Sprintf("Precisão %d%%", result.Accuracy))
+	raw := tui.Say(fmt.Sprintf("Bruto %d ppm", result.Raw))
+	letters := []tui.Row{
+		tui.Say(fmt.Sprintf("certas %d · erradas %d", result.Correct, result.Wrong)),
+		tui.Say(fmt.Sprintf("a mais %d · faltou %d", result.Extra, result.Missed)),
+		{Text: result.Mode, Style: tui.Dim},
 	}
-	keys := []row{action("Tab/Enter", "De novo"), action("Ctrl+R", "Recordes"), action("Esc", "Voltar")}
+	keys := []tui.Row{tui.Action("Tab/Enter", "De novo"), tui.Action("Ctrl+R", "Recordes"), tui.Action("Esc", "Voltar")}
 
-	_, rows := canvas.Size()
-	var content dialog
-	for _, option := range [][][]row{
-		{speed, append([]row{accuracy, raw}, letters...), keys},
+	var options []tui.Dialog
+	for _, sections := range [][][]tui.Row{
+		{speed, append([]tui.Row{accuracy, raw}, letters...), keys},
 		{speed, {accuracy, raw}, keys},
 		{speed[:1], {accuracy}, keys},
-		{{{text: fmt.Sprintf("%d ppm · %d%%", result.WPM, result.Accuracy), style: Title}}, keys},
+		{{{Text: fmt.Sprintf("%d ppm · %d%%", result.WPM, result.Accuracy), Style: tui.Title}}, keys},
 	} {
-		content = dialog{title: "Resultado", titleStyle: Title, sections: option}
-		if content.shape(canvas, area).height() <= room(rows) {
-			break
-		}
+		options = append(options, tui.Dialog{Title: "Resultado", TitleStyle: tui.Title, Sections: sections})
 	}
-	content.draw(canvas, area)
+	tui.DrawFirstFit(canvas, area, options...)
 }

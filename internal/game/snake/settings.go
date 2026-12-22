@@ -3,8 +3,9 @@ package snake
 import (
 	"maps"
 
+	"github.com/hatus/cli-kit/tui"
+
 	"github.com/hatus/games-cli/internal/config"
-	"github.com/hatus/games-cli/internal/ui"
 )
 
 // Linhas do diálogo que não são chaves do snake.yaml: o board vira modo, largura
@@ -21,19 +22,19 @@ const (
 // settingRows são as linhas, na ordem do diálogo: só o que muda a experiência de
 // quem joga. O ajuste fino (auto_width, levels) fica no snake.yaml. Tipo e limites
 // das chaves do schema vêm de Schema(); aqui só o texto.
-var settingRows = []ui.SettingRow{
-	{Key: boardKey, Label: "Tabuleiro", Hint: "auto segue a janela.", Kind: ui.ChoiceKind, Options: []string{boardAuto, boardFixed}},
-	{Key: boardWidthKey, Label: "Largura", Hint: "Largura do tabuleiro, em células.", Kind: ui.RangeKind, Min: MinWidth, Max: maxBoardSide},
-	{Key: boardHeightKey, Label: "Altura", Hint: "Altura do tabuleiro, em células.", Kind: ui.RangeKind, Min: MinHeight, Max: maxBoardSide},
+var settingRows = []tui.SettingRow{
+	{Key: boardKey, Label: "Tabuleiro", Hint: "auto segue a janela.", Kind: tui.ChoiceKind, Options: []string{boardAuto, boardFixed}},
+	{Key: boardWidthKey, Label: "Largura", Hint: "Largura do tabuleiro, em células.", Kind: tui.RangeKind, Min: MinWidth, Max: maxBoardSide},
+	{Key: boardHeightKey, Label: "Altura", Hint: "Altura do tabuleiro, em células.", Kind: tui.RangeKind, Min: MinHeight, Max: maxBoardSide},
 	{Key: wrapWallsKey, Label: "Atravessa parede", Short: "Atravessa", Hint: "Sai de um lado e volta do outro."},
 	{Key: soundKey, Label: "Som", Hint: "Fruta, nível e fim; vale na hora."},
 	{Key: speedStartKey, Label: "Velocidade inicial", Short: "Vel. ini", Hint: "Passos por segundo no começo."},
 	{Key: speedMaxKey, Label: "Velocidade máxima", Short: "Vel. máx", Hint: "Teto de passos por segundo."},
 }
 
-// settingsDialog é o diálogo da cobrinha sobre o ui.Settings.
+// settingsDialog é o diálogo da cobrinha sobre o tui.Settings.
 type settingsDialog struct {
-	ui.Settings
+	tui.Settings
 	initial config.Values // a config que os valores mostrados representam
 }
 
@@ -72,11 +73,11 @@ func (d *settingsDialog) showRows() {
 		if auto && isSideRow {
 			continue
 		}
-		if field, ok := fields[row.Key]; ok && row.Kind != ui.ChoiceKind {
+		if field, ok := fields[row.Key]; ok && row.Kind != tui.ChoiceKind {
 			row.Min, row.Max = field.Min, field.Max
-			row.Kind = ui.RangeKind
+			row.Kind = tui.RangeKind
 			if field.Kind == config.Bool {
-				row.Kind = ui.ToggleKind
+				row.Kind = tui.ToggleKind
 			}
 		}
 		d.Rows = append(d.Rows, row)

@@ -3,10 +3,11 @@ package snake
 import (
 	"maps"
 
+	"github.com/hatus/cli-kit/tui"
+
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/loop"
-	"github.com/hatus/games-cli/internal/ui"
 )
 
 // modal é a caixa aberta por cima da partida.
@@ -54,7 +55,7 @@ func (s *Session) closeModal() {
 
 // openSettings abre o diálogo com a config que a próxima partida vai usar.
 func (s *Session) openSettings() {
-	if !ui.SettingsFits(s.canvas) {
+	if !tui.SettingsFits(s.canvas) {
 		return
 	}
 	width, height := MinWidth, MinHeight
@@ -71,13 +72,13 @@ func (s *Session) openSettings() {
 // settingsEvent trata uma tecla com o diálogo de configurações aberto.
 func (s *Session) settingsEvent(event input.Event) {
 	// escondido (terminal pequeno demais), só dá para fechar
-	if !ui.SettingsFits(s.canvas) && event.Kind != input.Esc && event.Kind != input.Quit {
+	if !tui.SettingsFits(s.canvas) && event.Kind != input.Esc && event.Kind != input.Quit {
 		return
 	}
 	switch s.dialog.Key(event) {
-	case ui.SettingsCancel:
+	case tui.SettingsCancel:
 		s.closeModal()
-	case ui.SettingsSave:
+	case tui.SettingsSave:
 		s.saveSettings()
 	}
 }

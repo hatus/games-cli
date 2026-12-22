@@ -1,18 +1,16 @@
 package main
 
 import (
-	"context"
 	"strconv"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/cli-kit/tui"
 
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/score"
 	"github.com/hatus/games-cli/internal/sound"
-	"github.com/hatus/games-cli/internal/ui"
 )
 
 // play é o `games <nome>`.
@@ -70,7 +68,7 @@ func (a *app) menu() int {
 		selected := 0
 		for a.ctx.Err() == nil {
 			var ok bool
-			if selected, ok = choose(a.ctx, screen, "games", a.menuItems(store), selected); !ok {
+			if selected, ok = tui.Choose(a.ctx, screen, a.gamesMenu(store, selected), input.Translate); !ok {
 				return
 			}
 			if a.playGame(a.games[selected], store, screen) {
@@ -80,12 +78,16 @@ func (a *app) menu() int {
 	})
 }
 
+func (a *app) gamesMenu(store *score.Store, selected int) tui.Menu {
+	return tui.Menu{Title: "games", Verb: "joga", Items: a.menuItems(store), Selected: selected}
+}
+
 // menuItems põe o recorde antes da descrição: numa tela estreita o corte (…)
 // pega a descrição.
-func (a *app) menuItems(store *score.Store) []ui.Item {
-	items := make([]ui.Item, len(a.games))
+func (a *app) menuItems(store *score.Store) []tui.Item {
+	items := make([]tui.Item, len(a.games))
 	for i, entry := range a.games {
-		items[i] = ui.Item{Label: entry.Name, Detail: entry.Description}
+		items[i] = tui.Item{Label: entry.Name, Detail: entry.Description}
 		// sem recorde legível, o menu só não mostra o número
 		if best, ok, err := store.Best(entry.Name); ok && err == nil {
 			items[i].Detail = "recorde " + strconv.Itoa(best) + " · " + entry.Description
@@ -151,36 +153,4 @@ func (a *app) loadConfig(selected game.Game) config.Values {
 	cfg, warnings := config.Load(config.Dir(), selected.Name, selected.Schema)
 	a.warnings = append(a.warnings, warnings...)
 	return cfg
-}
-
-// choose mostra o menu e devolve o item escolhido; false se a pessoa desistiu
-// (q, Ctrl+C, Esc), o terminal sumiu ou ctx foi cancelado.
-func choose(ctx context.Context, screen tcell.Screen, title string, items []ui.Item, selected int) (int, bool) {
-	target := canvas.New(screen)
-	for {
-		target.Clear()
-		ui.Menu(target, title, items, selected)
-		screen.Show()
-		select {
-		case <-ctx.Done():
-			return 0, false
-		case event := <-screen.EventQ():
-			if _, ok := event.(*tcell.EventResize); ok {
-				screen.Sync()
-				continue
-			}
-			translated, ok := input.Translate(event)
-			if !ok {
-				continue
-			}
-			var choice ui.Choice
-			selected, choice = ui.MenuKey(translated, selected, len(items))
-			switch choice {
-			case ui.Chosen:
-				return selected, true
-			case ui.Cancelled:
-				return 0, false
-			}
-		}
-	}
 }

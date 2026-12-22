@@ -7,10 +7,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/hatus/cli-kit/tui"
 
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/score"
-	"github.com/hatus/games-cli/internal/ui"
 )
 
 const topShown = 10 // testes na lista da tela de recordes
@@ -128,7 +128,7 @@ func (s *Session) drawRecords() {
 		return
 	}
 	s.block(s.history.lines(title, min(cols-2, maxWidth), rows), rows-1)
-	s.hints(rows-1, []ui.Hint{{Key: "↑↓", Label: "escolhe"}, {Key: "Esc", Label: "volta"}})
+	s.hints(rows-1, []tui.Hint{{Key: "↑↓", Label: "escolhe"}, {Key: "Esc", Label: "volta"}})
 }
 
 // drawNoRecords diz por que não há lista a mostrar.
@@ -137,9 +137,9 @@ func (s *Session) drawNoRecords(title string, rows int) {
 	if s.history.isUnavailable {
 		message = "Recordes indisponíveis"
 	}
-	s.center(max(rows/2-2, 0), title, ui.Title)
-	s.center(rows/2, message, ui.Dim)
-	s.hints(rows-1, []ui.Hint{{Key: "Esc", Label: "volta"}})
+	s.center(max(rows/2-2, 0), title, tui.Title)
+	s.center(rows/2, message, tui.Dim)
+	s.hints(rows-1, []tui.Hint{{Key: "Esc", Label: "volta"}})
 }
 
 // summary são os totais do modo, em linhas de até width colunas.
@@ -192,13 +192,13 @@ func (h *history) lines(title string, width, rows int) []styledLine {
 			add("", tcell.StyleDefault)
 		}
 	}
-	add(title, ui.Title)
+	add(title, tui.Title)
 	for _, text := range summary {
-		add(text, ui.Dim)
+		add(text, tui.Dim)
 	}
 	blank()
 	if shape.hasHeader {
-		add("   #  ppm  prec  data", ui.Dim)
+		add("   #  ppm  prec  data", tui.Dim)
 	}
 	first := max(h.cursor-shape.visible+1, 0)
 	for i := first; i < first+shape.visible; i++ {
@@ -217,7 +217,7 @@ func (h *history) listLine(i int) styledLine {
 	date, _, _ := strings.Cut(score.LocalTime(shown.PlayedAt), " ")
 	marker, style := " ", tcell.StyleDefault
 	if i == h.cursor {
-		marker, style = "▸", ui.Selected
+		marker, style = "▸", tui.Selected
 	}
 	text := fmt.Sprintf("%s %2d  %3d  %3d%%  %s", marker, i+1, shown.Score, shown.meta.Accuracy, date)
 	return styledLine{text, style}

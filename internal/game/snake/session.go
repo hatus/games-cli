@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/cli-kit/tui"
 
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"
@@ -125,17 +126,17 @@ func (s *Session) Draw() {
 		area := drawGame(s.canvas, s.game, s.top)
 		ui.GameOver(s.canvas, area, *s.over)
 	case s.over != nil:
-		ui.GameOver(s.canvas, ui.Area{}, *s.over)
+		ui.GameOver(s.canvas, tui.Area{}, *s.over)
 	case !s.fits():
 		cols, rows := Need(MinWidth, MinHeight)
 		if s.game != nil {
 			cols, rows = Need(s.game.width, s.game.height)
 		}
-		var extra []ui.Hint
-		if ui.SettingsFits(s.canvas) {
-			extra = []ui.Hint{{Key: "c", Label: "config"}}
+		var extra []tui.Hint
+		if tui.SettingsFits(s.canvas) {
+			extra = []tui.Hint{{Key: "c", Label: "config"}}
 		}
-		ui.TooSmall(s.canvas, cols, rows, extra...)
+		tui.TooSmall(s.canvas, cols, rows, extra...)
 	default:
 		area := drawGame(s.canvas, s.game, s.top)
 		s.drawOverlay(area)
