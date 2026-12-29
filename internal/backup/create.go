@@ -44,18 +44,11 @@ func Create(ctx context.Context, opts Options) (created string, err error) {
 // reserveFile cria file com O_EXCL: outra execução que escolha o mesmo arquivo
 // recebe "já existe", em vez de o rename no fim do Create sobrescrever o dela.
 func reserveFile(file string) error {
-	reserved, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	err := reservePrivate(file)
 	if errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("já existe: %s", file)
 	}
-	if err != nil {
-		return err
-	}
-	if err := reserved.Close(); err != nil {
-		_ = os.Remove(file)
-		return err
-	}
-	return nil
+	return err
 }
 
 // collectEntries monta o conteúdo do backup: o manifesto, o banco (copiado para
@@ -117,8 +110,11 @@ func buildManifest(version int, files []string) ([]byte, error) {
 // replaceWithArchive escreve ao lado e renomeia: um backup interrompido não fica
 // pela metade.
 func replaceWithArchive(ctx context.Context, file string, entries []entry) error {
-	part := fmt.Sprintf("%s.part-%d", file, os.Getpid())
-	defer func() { _ = os.Remove(part) }() // depois do rename não existe mais
+	part, cleanup, err := stagingPath(file)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
 	if err := writeArchive(part, entries); err != nil {
 		return err
 	}

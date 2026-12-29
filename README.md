@@ -322,6 +322,36 @@ O restore guarda o banco atual em `scores.db.bak-<data>` antes de mexer. Os
 `.yaml` do backup só entram onde ainda não existem; `--force` os sobrescreve,
 guardando um `.bak`.
 
+### O que o restore aceita e protege
+
+As partidas do backup são conferidas e copiadas para um banco novo; nada mais do
+arquivo recebido chega ao seu. O restore responde `backup recusado`, sem mudar
+nada, se o banco do backup:
+
+- estiver corrompido ou não estiver em UTF-8;
+- não tiver a tabela `scores` como o games-cli a cria: uma tabela comum, com as
+  mesmas colunas, nenhuma gerada;
+- tiver uma partida inválida, repetida, ou um valor que mudaria na cópia.
+
+Um backup de versão mais nova do games-cli também é recusado, e um mais antigo é
+migrado.
+
+Arquivos novos com seus dados (o backup, os `.bak`, o banco e os `.yaml`) nascem
+com modo `0600`. Os que já existem mantêm o modo. Se o nome `.bak-<data>`, o
+`.bak-<data>-wal` ou o `.bak-<data>-journal` já estiver ocupado, a cópia vai para `.bak-<data>-2`, `-3`...,
+e o arquivo que já existia fica como está.
+
+`GAMES_CLI_DB` pode ser um link simbólico para um banco. Se o link não leva a um
+arquivo, o restore para sem criar o alvo. Na substituição (sem `--merge`), se o
+banco apontado não abre por estar ilegível ou ter uma versão incompatível, o
+restore troca o próprio link por um arquivo comum, e o alvo fica onde estava.
+Qualquer outra falha ao abrir (banco travado, falta de permissão, erro de disco)
+interrompe o restore e mantém o link. Com `--merge`, toda falha de abertura
+interrompe a junção e mantém o link.
+
+O banco muda antes dos `.yaml`: se a config falhar, o banco já está restaurado e
+a mensagem diz onde ficou o `.bak`.
+
 > [!WARNING]
 > Feche os jogos pausados (`q`, `Enter`) antes do `games restore`: um jogo
 > aberto gravaria o recorde seguinte no banco antigo, que o restore trocou.
