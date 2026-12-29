@@ -10,8 +10,19 @@ set -u
 export GOWORK="${GOWORK:-off}"
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Nada é copiado, removido ou alterado antes de o diretório temporário estar
+# criado e conferido: caminho absoluto, do usuário e vazio.
+die() {
+  printf 'test-install: %s\n' "$*" >&2
+  exit 1
+}
+tmp=$(mktemp -d) || die "o mktemp -d não criou o diretório temporário"
+if ! { [[ "$tmp" == /* && -d "$tmp" && ! -L "$tmp" && -O "$tmp" ]] &&
+  contents=$(ls -A "$tmp") && [[ -z "$contents" ]] &&
+  work=$(cd "$tmp" && pwd -P); }; then
+  die "caminho temporário inválido: '$tmp'"
+fi
+trap 'rm -rf "${work:?}"' EXIT
 
 fail=0
 check() { # check <descrição> <comando de teste...>
@@ -33,7 +44,8 @@ archive="games_${os}_${arch}.tar.gz"
 # <dir>/download/v<versão> com um binário real (go build) e o checksums.txt. Com
 # "sem-avisos", o pacote sai como os anteriores aos avisos de licença.
 release() {
-  local dir=$1 version=$2 stage="$work/stage-$2"
+  local dir=$1 version=$2 stage="${work:?}/stage-$2"
+  [[ "$dir" == "$work"/* ]] || die "release fora do diretório temporário: '$dir'"
   rm -rf "$stage" "$dir"
   mkdir -p "$stage/conf" "$dir/latest/download" "$dir/download/v$version"
   (cd "$repo" && go build -ldflags "-X main.version=$version" -o "$stage/games" ./cmd/games) || exit 1
@@ -206,5 +218,8 @@ check "pacote sem avisos: rc 0" test "$rc" -eq 0
 check "pacote sem avisos: instala o binário" test "$("$bin" --version)" = "games 0.0.4"
 check "pacote sem avisos: não cria o arquivo" test ! -e "$notices"
 check "pacote sem avisos: nada no stderr além do PATH" test "$(grep -vc 'não está no PATH' "$work/err")" -eq 0
+
+# 13. os testes param, sem tocar em nada, se o mktemp -d falhar
+check "guarda do diretório temporário" "$BASH" "$repo/scripts/test-temp-guard.sh"
 
 exit $fail

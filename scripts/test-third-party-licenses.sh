@@ -11,8 +11,19 @@ export GOWORK="${GOWORK:-off}"
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 script="$repo/scripts/third-party-licenses.sh"
 output="$repo/THIRD_PARTY_LICENSES"
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Nada é copiado, removido ou alterado antes de o diretório temporário estar
+# criado e conferido: caminho absoluto, do usuário e vazio.
+die() {
+  printf 'test-third-party-licenses: %s\n' "$*" >&2
+  exit 1
+}
+tmp=$(mktemp -d) || die "o mktemp -d não criou o diretório temporário"
+if ! { [[ "$tmp" == /* && -d "$tmp" && ! -L "$tmp" && -O "$tmp" ]] &&
+  contents=$(ls -A "$tmp") && [[ -z "$contents" ]] &&
+  work=$(cd "$tmp" && pwd -P); }; then
+  die "caminho temporário inválido: '$tmp'"
+fi
+trap 'rm -rf "${work:?}"' EXIT
 
 fail=0
 check() { # check <descrição> <comando de teste...>
@@ -45,16 +56,17 @@ module=github.com/gdamore/tcell/v3
 # cache temporário, e confere que o script falha.
 sem_licenca() {
   local desc=$1 change=$2
-  rm -f "$work/rc" "$work/err"
-  chmod -R u+w "$work/mod" 2>/dev/null
-  rm -rf "$work/mod"
+  rm -f "${work:?}/rc" "${work:?}/err"
+  chmod -R u+w "${work:?}/mod" 2>/dev/null
+  rm -rf "${work:?}/mod"
   (
     export PATH="$toolchain/bin:$PATH" GOTOOLCHAIN=local
     export GOMODCACHE="$work/mod" GOPROXY="$proxy" GOFLAGS=-modcacherw
     cd "$repo" && go mod download &&
       dir=$(go list -m -f '{{.Dir}}' "$module") &&
-      # sem isto, um dir vazio faria o cd ficar no repositório
-      [[ -n "$dir" ]] && cd "$dir" && eval "$change" &&
+      # só altera a cópia do módulo no cache temporário; com um dir vazio, o
+      # cd ficaria no repositório
+      [[ "$dir" == "$work/mod/"* ]] && cd "$dir" && eval "$change" &&
       { bash "$script" >"$work/out" 2>"$work/err"; echo "$?" >"$work/rc"; }
   )
   check "$desc: o script roda até o fim" test -f "$work/rc"

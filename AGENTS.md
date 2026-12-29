@@ -113,6 +113,7 @@ goreleaser release --snapshot --clean        # 4 binaries in dist/
 bash scripts/check-packages.sh               # contents of the 4 packages in dist/
 bash scripts/third-party-licenses.sh         # writes THIRD_PARTY_LICENSES
 bash scripts/test-third-party-licenses.sh    # that script, including a missing license
+bash scripts/test-temp-guard.sh              # the tests stop if mktemp -d fails (run by test-install.sh)
 make gif                                     # re-record the README GIFs and stills in docs/assets/ (vhs, python3)
 ```
 
