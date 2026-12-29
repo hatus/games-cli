@@ -164,7 +164,10 @@ binaries and publishes it in the same job (`use_existing_draft`;
 `release.mode: keep-existing` keeps the release-please notes), so
 `releases/latest` never points at a release without binaries. Never tag by
 hand nor edit `CHANGELOG.md` or `.release-please-manifest.json`; config in
-`release-please-config.json`. Archives are
-named `games_<os>_<arch>.tar.gz` with no version, so `install.sh` can fetch
-`releases/latest/download/…`. The version comes from
+`release-please-config.json`. The bot opens that PR with `GITHUB_TOKEN`, so its
+CI run waits for someone with write access to approve it; the required checks
+must pass before the merge.
+
+Archives are named `games_<os>_<arch>.tar.gz` with no version, so `install.sh`
+can fetch `releases/latest/download/…`. The version comes from
 `-ldflags "-X main.version=…"`.
