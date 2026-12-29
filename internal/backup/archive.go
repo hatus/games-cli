@@ -21,8 +21,9 @@ type entry struct {
 	data []byte // nil num diretório
 }
 
+// writeArchive cria file, privado; falha se já existe.
 func writeArchive(file string, entries []entry) (err error) {
-	output, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	output, err := createPrivate(file)
 	if err != nil {
 		return err
 	}
@@ -31,7 +32,7 @@ func writeArchive(file string, entries []entry) (err error) {
 	defer func() { err = errors.Join(err, tarWriter.Close(), gzipWriter.Close(), output.Close()) }()
 	now := time.Now()
 	for _, item := range entries {
-		header := &tar.Header{Name: item.name, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(item.data)), ModTime: now}
+		header := &tar.Header{Name: item.name, Typeflag: tar.TypeReg, Mode: int64(privateMode), Size: int64(len(item.data)), ModTime: now}
 		if item.data == nil {
 			header.Typeflag, header.Mode = tar.TypeDir, 0o755
 		}

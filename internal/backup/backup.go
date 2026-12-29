@@ -6,7 +6,14 @@
 // O restore recusa qualquer entrada fora dessa lista, ou que não seja arquivo
 // comum ou diretório, o que cobre caminho absoluto, `..` e symlink. Depois
 // confere o integrity_check e o user_version: recusa um backup de versão mais
-// nova e migra um mais antigo.
+// nova e migra um mais antigo. A tabela scores precisa ser uma tabela comum, só
+// com as colunas do games-cli. As partidas são copiadas para um banco novo, e é
+// dele que o restore lê: nada mais do arquivo recebido chega ao banco atual.
+//
+// Arquivos novos com dados da pessoa (backup, .bak, banco e .yaml) são criados
+// com modo 0600. Nenhum arquivo que já existia é reaproveitado para isso: um
+// .bak, .bak-wal ou .bak-journal ocupado leva a outro sufixo, e os temporários ficam num
+// diretório novo.
 //
 // O banco atual é copiado para scores.db.bak-<ts> e recebe as partidas do backup
 // no mesmo arquivo, numa transação: uma partida aberta em outro terminal
@@ -34,8 +41,11 @@ const (
 	app      = "games-cli"
 	manifest = "manifest.json"
 	database = "scores.db"
-	confDir  = "conf"
-	columns  = "game, score, played_at, duration_s, meta" // as de scores, sem o id
+	// canonical é o banco, no temporário do restore, para onde as partidas do
+	// backup são copiadas
+	canonical = "canonical.db"
+	confDir   = "conf"
+	columns   = "game, score, played_at, duration_s, meta" // as de scores, sem o id
 )
 
 var (

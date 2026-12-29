@@ -37,13 +37,27 @@ func checkDB(ctx context.Context, file string) (report []string, err error) {
 		return nil, fmt.Errorf("backup de versão mais nova (banco %d, games-cli %d); atualize o games-cli",
 			version, score.SchemaVersion())
 	}
+	if err := checkEncoding(ctx, db); err != nil {
+		return nil, err
+	}
+	// antes de migrar: o CREATE TABLE colidiria com uma view de mesmo nome
+	kind, err := scoresKind(ctx, db)
+	if err != nil {
+		return nil, corrupt(err)
+	}
+	if kind != "" && kind != "table" {
+		return nil, refusedKind(kind)
+	}
+	if version == 0 && kind != "" { // a versão 0 é a de um banco ainda sem scores
+		return nil, errors.New("backup recusado: scores já existe num banco de versão 0")
+	}
 	if version < score.SchemaVersion() {
 		if err := score.Migrate(ctx, db); err != nil {
 			return nil, err
 		}
 		report = []string{fmt.Sprintf("banco do backup migrado da versão %d para %d", version, score.SchemaVersion())}
 	}
-	return report, nil
+	return report, checkScores(ctx, db)
 }
 
 // Restore restaura o backup e devolve o relatório, uma linha por item.
@@ -66,7 +80,7 @@ func Restore(ctx context.Context, opts Options) ([]string, error) {
 	if opts.Merge {
 		restoreDB = mergeDB
 	}
-	lines, err := restoreDB(ctx, opts, filepath.Join(tmp, database), timestamp)
+	lines, err := restoreDB(ctx, opts, filepath.Join(tmp, canonical), timestamp)
 	if err != nil {
 		if len(lines) > 0 { // parou depois do passo que não se desfaz: diz onde ficou o .bak
 			return nil, failedAfter(append(report, lines...), err)
@@ -84,8 +98,9 @@ func Restore(ctx context.Context, opts Options) ([]string, error) {
 	return append(report, lines...), nil
 }
 
-// unpack extrai o backup em dir e confere se dá para restaurá-lo; nada fora de
-// dir muda. Devolve o que o relatório precisa dizer sobre o banco do backup.
+// unpack extrai o backup em dir, confere se dá para restaurá-lo e cria o banco
+// canônico, de onde o restore lê as partidas; nada fora de dir muda. Devolve o
+// que o relatório precisa dizer sobre o banco do backup.
 func unpack(ctx context.Context, file, dir string) ([]string, error) {
 	if err := extract(file, dir, maxExtracted); err != nil {
 		return nil, err
@@ -98,8 +113,12 @@ func unpack(ctx context.Context, file, dir string) ([]string, error) {
 	if err := checkManifest(filepath.Join(dir, manifest)); err != nil {
 		return nil, err
 	}
-	report, err := checkDB(ctx, filepath.Join(dir, database))
+	source := filepath.Join(dir, database)
+	report, err := checkDB(ctx, source)
 	if err != nil {
+		return nil, interrupted(ctx, err)
+	}
+	if err := buildCanonical(ctx, source, filepath.Join(dir, canonical)); err != nil {
 		return nil, interrupted(ctx, err)
 	}
 	return report, nil
@@ -108,70 +127,6 @@ func unpack(ctx context.Context, file, dir string) ([]string, error) {
 // failedAfter põe o relatório do que já foi feito na frente do erro.
 func failedAfter(report []string, err error) error {
 	return fmt.Errorf("%s\n%w", strings.Join(report, "\n"), err)
-}
-
-// saveCurrent copia o banco aberto para .bak-<ts> e devolve o nome da cópia.
-func saveCurrent(ctx context.Context, db *sql.DB, file, timestamp string) (string, error) {
-	// cria o .bak antes, vazio (o VACUUM INTO aceita): o nome fica reservado e,
-	// se o VACUUM falhar ou for interrompido, o arquivo apagado é nosso
-	var (
-		bak      string
-		reserved *os.File
-		err      error
-	)
-	for { // ErrExist: outra execução pegou o nome entre o freeName e o OpenFile
-		bak = freeName(file + ".bak-" + timestamp)
-		reserved, err = os.OpenFile(bak, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if !errors.Is(err, fs.ErrExist) {
-			break
-		}
-	}
-	if err != nil {
-		return "", err
-	}
-	if err := reserved.Close(); err != nil {
-		return "", errors.Join(err, os.Remove(bak))
-	}
-	if _, err := db.ExecContext(ctx, "VACUUM INTO ?", bak); err != nil {
-		return "", errors.Join(interrupted(ctx, err), os.Remove(bak))
-	}
-	return bak, nil
-}
-
-// discard apaga o .bak (e o -wal dele) de uma operação que parou antes do passo
-// que não se desfaz: o banco não mudou e a cópia não serve para nada.
-func discard(err error, bak string) error {
-	if bak != "" {
-		_ = os.Remove(bak)
-		_ = os.Remove(bak + "-wal")
-	}
-	return err
-}
-
-// kept é a linha do relatório com o .bak de uma operação que falhou depois do
-// passo que não se desfaz; antes dele, o discard já apagou a cópia.
-func kept(bak string) []string {
-	if bak == "" || !exists(bak) {
-		return nil
-	}
-	return []string{"banco atual salvo em " + bak}
-}
-
-// saveRaw copia um banco que não abre para base (ou base-2...) e devolve o nome
-// da cópia. Leva o -wal: com outra conexão aberta, as últimas partidas ainda
-// estão nele. Se a cópia falha, apaga o que criou, para não sobrar um .bak pela
-// metade.
-func saveRaw(file, base string) (string, error) {
-	bak, err := copyToFree(file, base)
-	if err != nil {
-		return "", err
-	}
-	if err := copyFile(file+"-wal", bak+"-wal"); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		_ = os.Remove(bak)
-		_ = os.Remove(bak + "-wal")
-		return "", err
-	}
-	return bak, nil
 }
 
 // attach liga o banco de path à conexão, com o nome b.
@@ -183,7 +138,15 @@ func attach(ctx context.Context, db *sql.DB, path string) error {
 // mergeDB junta as partidas de source às do banco atual.
 func mergeDB(ctx context.Context, opts Options, source, timestamp string) ([]string, error) {
 	file := opts.dbPath()
-	_, statErr := os.Stat(file) // antes do Open, que cria o banco
+	found, err := databaseExists(file) // antes do Open, que cria o banco
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		if err := reserveDatabase(file); err != nil {
+			return nil, err
+		}
+	}
 	store, err := score.Open(file)
 	if err != nil {
 		return nil, err
@@ -191,7 +154,7 @@ func mergeDB(ctx context.Context, opts Options, source, timestamp string) ([]str
 	defer func() { _ = store.Close() }()
 	db := store.DB()
 	bak := "" // sem banco antes do restore, não há o que guardar
-	if !errors.Is(statErr, fs.ErrNotExist) {
+	if found {
 		if bak, err = saveCurrent(ctx, db, file, timestamp); err != nil {
 			return nil, err
 		}
@@ -225,45 +188,51 @@ func replaceDB(ctx context.Context, opts Options, source, timestamp string) ([]s
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return nil, err
 	}
-	_, err := os.Stat(file)
-	if errors.Is(err, fs.ErrNotExist) {
+	found, err := databaseExists(file)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
 		return createDB(ctx, opts, source, file)
 	}
-	var report []string
-	bak := "" // a cópia do banco ilegível, se havia um
-	if err == nil {
-		store, openErr := opts.openCurrent(file)
-		if openErr != nil && !score.Unreadable(openErr) {
-			return nil, openErr // travado, sem permissão, disco: nada diz sobre o conteúdo
-		}
-		if openErr == nil {
-			defer func() { _ = store.Close() }()
-			saved, err := saveCurrent(ctx, store.DB(), file, timestamp)
-			if err != nil {
-				return nil, err
-			}
-			if err := replaceRows(ctx, opts, store.DB(), source, saved); err != nil {
-				return kept(saved), fmt.Errorf("restaurar o banco: %w", err)
-			}
-			return []string{"banco atual salvo em " + saved, "banco restaurado em " + file}, nil
-		}
-		// banco atual ilegível (ou de versão mais nova): guarda o arquivo como está
-		if bak, err = saveRaw(file, file+".bak-"+timestamp); err != nil {
-			return nil, err
-		}
-		report = append(report, "banco atual salvo em "+bak)
+	store, openErr := opts.openCurrent(file)
+	if openErr != nil && !score.Unreadable(openErr) {
+		return nil, openErr // travado, sem permissão, disco: nada diz sobre o conteúdo
 	}
-	// banco ilegível (nenhum jogo o tem aberto): troca o arquivo inteiro
-	if err := swapFile(ctx, opts, source, file, bak); err != nil {
-		return kept(bak), err
+	if openErr != nil {
+		return replaceUnreadable(ctx, opts, source, file, timestamp)
 	}
-	return append(report, "banco restaurado em "+file), nil
+	defer func() { _ = store.Close() }()
+	saved, err := saveCurrent(ctx, store.DB(), file, timestamp)
+	if err != nil {
+		return nil, err
+	}
+	if err := replaceRows(ctx, opts, store.DB(), source, saved); err != nil {
+		return kept(saved), fmt.Errorf("restaurar o banco: %w", err)
+	}
+	return []string{"banco atual salvo em " + saved, "banco restaurado em " + file}, nil
+}
+
+// replaceUnreadable troca um banco que não abre (ou de versão mais nova): guarda
+// o arquivo como está e, como nenhum jogo o tem aberto, troca o arquivo inteiro.
+func replaceUnreadable(ctx context.Context, opts Options, source, file, timestamp string) ([]string, error) {
+	saved, err := saveRaw(file, timestamp)
+	if err != nil {
+		return nil, err
+	}
+	if err := swapFile(ctx, opts, source, file, saved); err != nil {
+		return kept(saved.path), err
+	}
+	return []string{"banco atual salvo em " + saved.path, "banco restaurado em " + file}, nil
 }
 
 // createDB cria o banco pelo SQLite e põe nele as partidas de source. Um jogo
 // que o crie ao mesmo tempo abre o mesmo arquivo; um rename o trocaria por baixo
 // do jogo, e as partidas dele se perderiam.
 func createDB(ctx context.Context, opts Options, source, file string) ([]string, error) {
+	if err := reserveDatabase(file); err != nil {
+		return nil, err
+	}
 	store, err := score.Open(file)
 	if err != nil {
 		return nil, err
@@ -343,17 +312,19 @@ func ensureNoGames(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// swapFile troca file por uma cópia de source. bak, a cópia do banco anterior
-// (vazio se não havia um), é apagado se a troca parar antes do passo que não se
-// desfaz.
-func swapFile(ctx context.Context, opts Options, source, file, bak string) error {
-	part := fmt.Sprintf("%s.restore-%d", file, os.Getpid())
-	defer func() { _ = os.Remove(part) }() // cópia pela metade
-	if err := copyFile(source, part); err != nil {
-		return discard(fmt.Errorf("copiar banco: %w", err), bak)
+// swapFile troca file por uma cópia de source. saved, a cópia do banco anterior,
+// é apagada se a troca parar antes do passo que não se desfaz.
+func swapFile(ctx context.Context, opts Options, source, file string, saved savedCopy) error {
+	part, cleanup, err := stagingPath(file)
+	if err != nil {
+		return discard(err, saved.files()...)
+	}
+	defer cleanup() // cópia pela metade
+	if err := copyNew(source, part); err != nil {
+		return discard(fmt.Errorf("copiar banco: %w", err), saved.files()...)
 	}
 	if _, err := opts.noReturn(ctx); err != nil {
-		return discard(err, bak)
+		return discard(err, saved.files()...)
 	}
 	// sobras do WAL do banco antigo não valem para o novo
 	for _, suffix := range []string{"-wal", "-shm"} {
