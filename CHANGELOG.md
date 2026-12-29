@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/hatus/games-cli/compare/v0.6.0...v0.6.1) (2026-12-29)
+
+
+### Correções
+
+* **restore:** restaura as partidas por um banco criado pelo games-cli ([#22](https://github.com/hatus/games-cli/issues/22)) ([7021ebe](https://github.com/hatus/games-cli/commit/7021ebe89389eab0e7013928304bcbef37a177b9))
+
 ## [0.6.0](https://github.com/hatus/games-cli/compare/v0.5.1...v0.6.0) (2026-12-22)
 
 
