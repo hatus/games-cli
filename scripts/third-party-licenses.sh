@@ -87,9 +87,15 @@ while IFS=$'\t' read -r module version moddir; do
   has_license=""
   while read -r dir; do
     while read -r file; do
-      case "$(basename "$file" | tr '[:lower:]' '[:upper:]')" in
-        LICENSE* | LICENCE* | COPYING* | UNLICENSE*) has_license=1 ;;
-      esac
+      # Só a licença do próprio módulo conta, na raiz: um LICENSE-3RD-PARTY ou
+      # a licença de um código embutido não a substituem.
+      if [[ "$dir" == "$moddir" ]]; then
+        case "$(basename "$file" | tr '[:lower:]' '[:upper:]')" in
+          LICENSE | LICENCE | COPYING | UNLICENSE) has_license=1 ;;
+          LICENSE.MD | LICENSE.TXT | LICENCE.MD | LICENCE.TXT) has_license=1 ;;
+          COPYING.MD | COPYING.TXT | UNLICENSE.MD | UNLICENSE.TXT) has_license=1 ;;
+        esac
+      fi
       append "$module $version: ${file#"$moddir"/}" "$file" >>"$work/out"
     done < <(notices "$dir")
   done <"$work/dirs"
