@@ -14,6 +14,8 @@ set -euo pipefail
 #      só se o arquivo ainda não existir.
 #   4. Copia os sons dos jogos (sounds/*.wav) para o diretório de dados,
 #      sempre por cima.
+#   5. Copia os avisos de licença de terceiros (THIRD_PARTY_LICENSES) para o
+#      diretório de dados, quando o release os traz.
 #
 # Ambiente:
 #   GAMES_CLI_VERSION   versão a instalar, sem o "v" (padrão: a mais recente)
@@ -176,6 +178,11 @@ seed_conf() {
   done
 }
 
+# Diretório de dados do games-cli.
+data_dir() {
+  printf '%s/games-cli' "${XDG_DATA_HOME:-$HOME/.local/share}"
+}
+
 # install_sounds <dir do release extraído>: copia os sons dos jogos, sempre por
 # cima: são da versão instalada, não são config.
 install_sounds() {
@@ -184,7 +191,7 @@ install_sounds() {
     ok "release sem sons: os jogos usam o que já houver ou o sino do terminal"
     return 0
   fi
-  dir="${GAMES_CLI_SOUNDS:-${XDG_DATA_HOME:-$HOME/.local/share}/games-cli/sounds}"
+  dir="${GAMES_CLI_SOUNDS:-$(data_dir)/sounds}"
   mkdir -p "$dir"
   for file in "$from"/*.wav; do
     [[ -e "$file" ]] || continue
@@ -193,6 +200,19 @@ install_sounds() {
     cp "$file" "$dest"
   done
   ok "sons instalados em $dir"
+}
+
+# install_licenses <dir do release extraído>: copia os avisos de licença de
+# terceiros. Releases antigos não os trazem.
+install_licenses() {
+  local file="$1/THIRD_PARTY_LICENSES" dir dest
+  [[ -f "$file" ]] || return 0
+  dir="$(data_dir)"
+  dest="$dir/THIRD_PARTY_LICENSES"
+  mkdir -p "$dir"
+  rm -f "$dest" # um symlink é trocado, sem escrever no arquivo apontado
+  cp "$file" "$dest"
+  ok "avisos de licença de terceiros em $dest"
 }
 
 main() {
@@ -209,6 +229,7 @@ main() {
   fi
   seed_conf "$tmp/out"
   install_sounds "$tmp/out"
+  install_licenses "$tmp/out"
   exit "$status"
 }
 

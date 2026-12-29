@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Testa o install.sh contra um release local (file://), com HOME temporário.
 # Casos: instalação limpa, repetição, atualização com config mantida, versão
-# fixada, symlink antigo, arquivo alheio, sha256 errado.
+# fixada, symlink antigo, arquivo alheio, sha256 errado, avisos de licença e
+# pacote antigo sem eles.
 #
 # Uso: scripts/test-install.sh   (precisa de go, curl e tar)
 set -u
@@ -28,8 +29,9 @@ case "$(uname -s)" in Darwin) os=darwin ;; *) os=linux ;; esac
 case "$(uname -m)" in x86_64 | amd64) arch=amd64 ;; *) arch=arm64 ;; esac
 archive="games_${os}_${arch}.tar.gz"
 
-# release <dir> <versão>: monta <dir>/latest/download e <dir>/download/v<versão>
-# com um binário real (go build) e o checksums.txt.
+# release <dir> <versão> [sem-avisos]: monta <dir>/latest/download e
+# <dir>/download/v<versão> com um binário real (go build) e o checksums.txt. Com
+# "sem-avisos", o pacote sai como os anteriores aos avisos de licença.
 release() {
   local dir=$1 version=$2 stage="$work/stage-$2"
   rm -rf "$stage" "$dir"
@@ -39,6 +41,9 @@ release() {
   mkdir -p "$stage/sounds"
   cp "$repo"/sounds/*.wav "$stage/sounds/"
   cp "$repo/LICENSE" "$repo/README.md" "$stage/"
+  if [[ "${3:-}" != sem-avisos ]]; then
+    echo "avisos $version" >"$stage/THIRD_PARTY_LICENSES"
+  fi
   tar -czf "$dir/latest/download/$archive" -C "$stage" .
   {
     printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000000" "games_outro_arch.tar.gz"
@@ -67,6 +72,7 @@ newhome() {
 bin="$work/home/.local/bin/games"
 conf="$work/home/.config/games-cli"
 sounds="$work/home/.local/share/games-cli/sounds"
+notices="$work/home/.local/share/games-cli/THIRD_PARTY_LICENSES"
 
 release "$work/rel1" 0.0.1
 release "$work/rel2" 0.0.2
@@ -174,5 +180,31 @@ chmod +x "$work/shim/mv"
 inst "$work/rel1" PATH="$work/shim:$PATH"
 check "mv falha: rc 1" test "$rc" -eq 1
 check "mv falha: não deixa arquivo temporário" test "$(find "$work/home/.local/bin" -type f | wc -l)" -eq 0
+
+# 11. avisos de licença: instalados, atualizados e sem escrever através de symlink
+newhome
+inst "$work/rel1"
+check "avisos: instalados no diretório de dados" test "$(cat "$notices")" = "avisos 0.0.1"
+echo "meu" >"$work/meus-avisos"
+ln -sf "$work/meus-avisos" "$notices"
+inst "$work/rel2"
+check "avisos: atualizados" test "$(cat "$notices")" = "avisos 0.0.2"
+check "avisos: troca o symlink" test ! -L "$notices"
+check "avisos: alvo do symlink intacto" test "$(cat "$work/meus-avisos")" = "meu"
+newhome
+inst "$work/rel1" XDG_DATA_HOME="$work/data-avisos"
+check "XDG_DATA_HOME: instala os avisos lá" test -f "$work/data-avisos/games-cli/THIRD_PARTY_LICENSES"
+newhome
+inst "$work/rel1" GAMES_CLI_SOUNDS="$work/sons-avisos"
+check "GAMES_CLI_SOUNDS: não move os avisos" test -f "$notices"
+
+# 12. pacote antigo, sem os avisos
+release "$work/rel-antigo" 0.0.4 sem-avisos
+newhome
+inst "$work/rel-antigo"
+check "pacote sem avisos: rc 0" test "$rc" -eq 0
+check "pacote sem avisos: instala o binário" test "$("$bin" --version)" = "games 0.0.4"
+check "pacote sem avisos: não cria o arquivo" test ! -e "$notices"
+check "pacote sem avisos: nada no stderr além do PATH" test "$(grep -vc 'não está no PATH' "$work/err")" -eq 0
 
 exit $fail
