@@ -4,7 +4,6 @@ go 1.27.5
 
 require (
 	github.com/gdamore/tcell/v3 v3.6.0
-	github.com/hatus/cli-kit v0.4.0
 	github.com/hatus/go-libs/config v0.1.0
 	github.com/hatus/go-libs/sound v0.1.0
 	github.com/hatus/go-libs/tui v0.1.0

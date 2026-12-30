@@ -6,7 +6,7 @@
 #
 # Uso: scripts/test-install.sh   (precisa de go, curl e tar)
 set -u
-# compila como no release; defina GOWORK para testar contra um cli-kit local
+# compila como no release; defina GOWORK para testar contra um go-libs local
 export GOWORK="${GOWORK:-off}"
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -218,6 +218,68 @@ check "pacote sem avisos: rc 0" test "$rc" -eq 0
 check "pacote sem avisos: instala o binário" test "$("$bin" --version)" = "games 0.0.4"
 check "pacote sem avisos: não cria o arquivo" test ! -e "$notices"
 check "pacote sem avisos: nada no stderr além do PATH" test "$(grep -vc 'não está no PATH' "$work/err")" -eq 0
+
+# A matriz XDG do programa: a variável vale se for absoluta; senão, $HOME. O
+# instalador roda num diretório vazio, que tem de continuar vazio. Com HOME que
+# não é absoluto, ele para antes de gravar qualquer coisa.
+xdg_case() { # xdg_case <descrição> <variável> <config esperada> <dados esperados>
+  newhome
+  xdg_newcwd
+  inst "$work/rel1" XDG_CONFIG_HOME="$2" XDG_DATA_HOME="$2"
+  check "$1: rc 0" test "$rc" -eq 0
+  check "$1: config" test -n "$(compgen -G "$3/games-cli/*.yaml")"
+  check "$1: sons" test -d "$4/games-cli/sounds"
+  check "$1: avisos" test -f "$4/games-cli/THIRD_PARTY_LICENSES"
+  check "$1: nada no diretório atual" test -z "$(ls -A "$work/cwd")"
+}
+
+xdg_refused() { # xdg_refused <descrição> <variável> <HOME>
+  newhome
+  xdg_newcwd
+  inst "$work/rel1" XDG_CONFIG_HOME="$2" XDG_DATA_HOME="$2" HOME="$3"
+  check "$1: rc 1" test "$rc" -eq 1
+  check "$1: avisa" grep -q "HOME precisa ser um caminho absoluto" "$work/err"
+  check "$1: nada no diretório atual" test -z "$(ls -A "$work/cwd")"
+  check "$1: nada no XDG" test ! -e "$work/xdg"
+  check "$1: nada no HOME" test -z "$(ls -A "$work/home")"
+}
+
+# um diretório atual vazio por caso
+xdg_newcwd() {
+  cd "$work" || die "não entrei no diretório temporário"
+  rm -rf "${work:?}/cwd" "${work:?}/xdg"
+  mkdir "$work/cwd"
+  cd "$work/cwd" || die "não entrei no diretório de teste"
+}
+
+previous=$PWD
+xdg_case "XDG absoluto" "$work/xdg" "$work/xdg" "$work/xdg"
+xdg_case "XDG relativo" rel "$work/home/.config" "$work/home/.local/share"
+xdg_case "XDG vazio" "" "$work/home/.config" "$work/home/.local/share"
+xdg_refused "HOME relativo, XDG absoluto" "$work/xdg" rel-home
+xdg_refused "HOME relativo, XDG relativo" rel rel-home
+xdg_refused "HOME vazio, XDG vazio" "" ""
+
+# HOME ausente: o inst sempre o define, então chama o script direto
+newhome
+xdg_newcwd
+env -u HOME GAMES_CLI_BASE_URL="file://$work/rel1" bash "$repo/install.sh" >"$work/out" 2>"$work/err"
+rc=$?
+check "HOME ausente: rc 1" test "$rc" -eq 1
+check "HOME ausente: avisa" grep -q "HOME precisa ser um caminho absoluto" "$work/err"
+check "HOME ausente: nada no diretório atual" test -z "$(ls -A "$work/cwd")"
+
+# o caminho é o mesmo que o programa calcula: ".." sai do texto sem seguir o
+# link, e a quebra de linha do fim faz parte do nome
+newhome
+xdg_newcwd
+mkdir -p "$work/xdg/alvo/filho"
+ln -s "$work/xdg/alvo/filho" "$work/xdg/link"
+inst "$work/rel1" XDG_CONFIG_HOME="$work/xdg/link/.." XDG_DATA_HOME="$work/xdg/fim"$'\n'
+check "XDG com link/..: rc 0" test "$rc" -eq 0
+check "XDG com link/..: config onde o programa procura" test -d "$work/xdg/games-cli"
+check "XDG com quebra de linha: dados onde o programa procura" test -d "$work/xdg/fim"$'\n'"/games-cli/sounds"
+cd "$previous" || die "não voltei do diretório de teste"
 
 # 13. os testes param, sem tocar em nada, se o mktemp -d falhar. A guarda sai com
 # 77 quando é pulada, o que não conta como aprovação nem como falha

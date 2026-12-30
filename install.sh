@@ -26,7 +26,8 @@ set -euo pipefail
 #   GAMES_CLI_SOUNDS    diretório dos sons (padrão:
 #                       $XDG_DATA_HOME/games-cli/sounds, ou
 #                       ~/.local/share/games-cli/sounds)
-#   HOME                destino da instalação
+#   HOME                destino da instalação; precisa ser absoluto
+#   XDG_CONFIG_HOME, XDG_DATA_HOME  só valem se forem caminhos absolutos
 # Saída: 0 ok; 1 se algo falhou ou se o destino é um arquivo alheio.
 # Compatível com o bash 3.2 do macOS. O corpo fica em main(), chamada na última
 # linha: um download cortado não executa nada pela metade.
@@ -36,11 +37,12 @@ readonly REPO_URL="https://github.com/hatus/games-cli/releases"
 # Caminho do módulo gravado pelo Go em todo binário: reconhece o binário do
 # games-cli sem executá-lo.
 readonly MODULE_MARK="github.com/hatus/games-cli/cmd/games"
-readonly BIN_DIR="$HOME/.local/bin"
+readonly BIN_DIR="${HOME:-}/.local/bin"
 readonly TARGET="$BIN_DIR/games"
 
 tmp=""
 new_bin="" # cópia ao lado do destino, até o mv
+APP_DIR="" # saída do app_dir
 
 ok() { printf '  ok  %s\n' "$*"; }
 warn() { printf '  !!  %s\n' "$*" >&2; }
@@ -163,7 +165,8 @@ install_bin() {
 # seed_conf <dir do release extraído>: cria as configs a partir dos exemplos.
 seed_conf() {
   local from="$1/conf" conf_dir example name dest
-  conf_dir="${GAMES_CLI_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/games-cli}"
+  app_dir "${XDG_CONFIG_HOME:-}" .config
+  conf_dir="${GAMES_CLI_CONF:-$APP_DIR}"
   mkdir -p "$conf_dir"
   for example in "$from"/*.yaml.example; do
     [[ -e "$example" ]] || continue
@@ -178,9 +181,28 @@ seed_conf() {
   done
 }
 
-# Diretório de dados do games-cli.
-data_dir() {
-  printf '%s/games-cli' "${XDG_DATA_HOME:-$HOME/.local/share}"
+# app_dir <valor da variável XDG> <padrão dentro de $HOME>: deixa em $APP_DIR o
+# diretório do games-cli, resolvido como o programa: a variável, se for absoluta;
+# senão $HOME, que main exige absoluto. O caminho é limpo como o filepath.Join do
+# Go ("..", "." e "//" são resolvidos no texto, sem seguir links). Sai por
+# variável porque $(...) cortaria quebras de linha do fim.
+app_dir() {
+  local rest part
+  case "$1" in
+    /*) rest="$1" ;;
+    *) rest="$HOME/$2" ;;
+  esac
+  rest="$rest/games-cli/"
+  APP_DIR=""
+  while [[ -n "$rest" ]]; do
+    part="${rest%%/*}"
+    rest="${rest#*/}"
+    case "$part" in
+      "" | .) ;;
+      ..) APP_DIR="${APP_DIR%/*}" ;;
+      *) APP_DIR="$APP_DIR/$part" ;;
+    esac
+  done
 }
 
 # install_sounds <dir do release extraído>: copia os sons dos jogos, sempre por
@@ -191,7 +213,8 @@ install_sounds() {
     ok "release sem sons: os jogos usam o que já houver ou o sino do terminal"
     return 0
   fi
-  dir="${GAMES_CLI_SOUNDS:-$(data_dir)/sounds}"
+  app_dir "${XDG_DATA_HOME:-}" .local/share
+  dir="${GAMES_CLI_SOUNDS:-$APP_DIR/sounds}"
   mkdir -p "$dir"
   for file in "$from"/*.wav; do
     [[ -e "$file" ]] || continue
@@ -207,7 +230,8 @@ install_sounds() {
 install_licenses() {
   local file="$1/THIRD_PARTY_LICENSES" dir dest
   [[ -f "$file" ]] || return 0
-  dir="$(data_dir)"
+  app_dir "${XDG_DATA_HOME:-}" .local/share
+  dir="$APP_DIR"
   dest="$dir/THIRD_PARTY_LICENSES"
   mkdir -p "$dir"
   rm -f "$dest" # um symlink é trocado, sem escrever no arquivo apontado
@@ -216,6 +240,11 @@ install_licenses() {
 }
 
 main() {
+  # com HOME relativo, a instalação iria parar no diretório atual
+  case "${HOME:-}" in
+    /*) ;;
+    *) die "HOME precisa ser um caminho absoluto" ;;
+  esac
   command -v curl >/dev/null 2>&1 || die "preciso do curl"
   tmp="$(mktemp -d)"
   trap cleanup EXIT

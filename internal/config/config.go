@@ -7,8 +7,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/hatus/cli-kit/xdg"
 	lib "github.com/hatus/go-libs/config"
+	"github.com/hatus/go-libs/config/xdg"
 )
 
 // Kind, Field e Values são os do go-libs.
@@ -37,12 +37,14 @@ var Common = []Field{
 	{Key: PauseOnFocusOutKey, Kind: Bool, Default: true},
 }
 
-// Dir é o diretório da config: GAMES_CLI_CONF, senão o XDG.
+// Dir é o diretório da config: GAMES_CLI_CONF, senão o XDG. Sem caminho absoluto
+// para o XDG, é vazio: nada é lido nem gravado.
 func Dir() string {
 	if dir := os.Getenv("GAMES_CLI_CONF"); dir != "" {
 		return dir
 	}
-	return xdg.ConfigDir("games-cli")
+	dir, _ := xdg.ConfigDir("games-cli") // com erro, dir é vazio
+	return dir
 }
 
 // Load lê games.yaml e <game>.yaml de dir sobre os padrões de schema e Common.

@@ -106,6 +106,12 @@ rm ~/.local/bin/games
 Config fica em `~/.config/games-cli/`; recordes, sons e avisos de licença, em
 `~/.local/share/games-cli/`. Apague se quiser.
 
+Essas pastas seguem o XDG: `XDG_CONFIG_HOME` e `XDG_DATA_HOME` só valem se forem
+caminhos absolutos; senão vale `$HOME`. Se você usava um valor relativo, os
+arquivos antigos ficaram dentro da pasta de onde o programa era aberto: mova-os
+para o novo lugar ou aponte a variável para aquela pasta com o caminho
+absoluto.
+
 </details>
 
 ---
@@ -445,36 +451,25 @@ A CI e o release usam o GoReleaser `v2.20.7`; a CI usa o `golangci-lint`
 `v2.15.0`. As GitHub Actions estão fixadas pelo SHA do commit, com a versão no
 comentário.
 
-### cli-kit
+### go-libs
 
-Os diretórios XDG ainda vêm do
-[`cli-kit`](https://github.com/hatus/cli-kit), na versão fixada em `go.mod`. O
-Dependabot abre o PR de atualização. Para atualizar à mão, veja antes as
-[releases](https://github.com/hatus/cli-kit/releases) (em `v0.x` uma versão
-minor pode quebrar a API) e rode:
+A tela, o som, a configuração e os diretórios XDG vêm dos módulos
+[`tui`](https://github.com/hatus/go-libs/tree/main/tui),
+[`sound`](https://github.com/hatus/go-libs/tree/main/sound) e
+[`config`](https://github.com/hatus/go-libs/tree/main/config) do `go-libs`,
+nas versões fixadas em `go.mod`. O Dependabot abre o PR de atualização. Para
+atualizar um deles à mão, rode
+`go get github.com/hatus/go-libs/<módulo>@vX.Y.Z && go mod tidy`.
 
-```bash
-go get github.com/hatus/cli-kit@vX.Y.Z
-go mod tidy
-make lint test
-```
-
-Para testar uma mudança local no kit, crie um `go.work` na pasta que contém os
-dois clones, fora dos repositórios (o app compila sem ele):
+Para testar uma mudança local num módulo, crie um `go.work` na pasta que contém
+os dois clones, fora dos repositórios (o app compila sem ele):
 
 ```bash
-go work init ./cli-kit ./games-cli
+go work init ./go-libs/tui ./games-cli
 ```
 
 Antes do PR, valide com a versão publicada (`GOWORK=off make lint test`). Não
 use `replace` no `go.mod`.
-
-A tela, o som e a configuração vêm dos módulos
-[`tui`](https://github.com/hatus/go-libs/tree/main/tui),
-[`sound`](https://github.com/hatus/go-libs/tree/main/sound) e
-[`config`](https://github.com/hatus/go-libs/tree/main/config) do `go-libs`,
-também fixados em `go.mod`. Para atualizar um deles à mão, rode
-`go get github.com/hatus/go-libs/<módulo>@vX.Y.Z && go mod tidy`.
 
 ---
 
