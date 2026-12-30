@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/hatus/go-libs/tui/screentest"
+
 	"github.com/hatus/games-cli/internal/input"
 	"github.com/hatus/games-cli/internal/score"
-	"github.com/hatus/games-cli/internal/snapshot"
 )
 
 // midGame é uma partida no meio, com uma peça que não cabe em lugar nenhum.
@@ -28,7 +29,7 @@ func midGame(f *fixture) {
 
 // TestSnapshots guarda a aparência de cada tela para pegar mudança visual sem intenção.
 func TestSnapshots(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	scenes := []struct {
 		name string
 		play func(*fixture)
@@ -54,7 +55,7 @@ func TestSnapshots(t *testing.T) {
 }
 
 func TestSnapshotSmallTerminal(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	shoot(newFixture(t, options{cols: 27, rows: 10}), [2]int{27, 10}, "pequeno-27x10")
 }
 
@@ -62,5 +63,5 @@ func shoot(f *fixture, size [2]int, name string) {
 	f.t.Helper()
 	f.session.Draw()
 	f.screen.Show()
-	snapshot.Assert(f.t, f.term, size[0], size[1], name)
+	screentest.Assert(f.t, f.term, size[0], size[1], name)
 }

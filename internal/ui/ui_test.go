@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/canvas"
-	"github.com/hatus/cli-kit/screentest"
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
+	"github.com/hatus/go-libs/tui/canvas"
+	"github.com/hatus/go-libs/tui/screentest"
 )
 
 func newCanvas(t *testing.T, cols, rows int) canvas.Canvas {

@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
 
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"

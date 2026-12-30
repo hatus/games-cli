@@ -3,8 +3,8 @@ package ui
 import (
 	"fmt"
 
-	"github.com/hatus/cli-kit/canvas"
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
+	"github.com/hatus/go-libs/tui/canvas"
 )
 
 // TypingResult é o fim de um teste de digitação.
@@ -19,7 +19,7 @@ type TypingResult struct {
 // modo, depois o ppm bruto e o aviso de recorde, e por fim a precisão vai para a
 // linha do ppm.
 func TypingBox(canvas canvas.Canvas, area tui.Area, result TypingResult) {
-	speed := []tui.Row{{Text: fmt.Sprintf("%d ppm", result.WPM), Style: tui.Title}}
+	speed := []tui.Row{{Text: fmt.Sprintf("%d ppm", result.WPM), Style: tui.Title()}}
 	if result.NewBest {
 		speed = append(speed, tui.Row{Text: "Novo recorde!", Style: won})
 	}
@@ -28,7 +28,7 @@ func TypingBox(canvas canvas.Canvas, area tui.Area, result TypingResult) {
 	letters := []tui.Row{
 		tui.Say(fmt.Sprintf("certas %d · erradas %d", result.Correct, result.Wrong)),
 		tui.Say(fmt.Sprintf("a mais %d · faltou %d", result.Extra, result.Missed)),
-		{Text: result.Mode, Style: tui.Dim},
+		{Text: result.Mode, Style: tui.Dim()},
 	}
 	keys := []tui.Row{tui.Action("Tab/Enter", "De novo"), tui.Action("Ctrl+R", "Recordes"), tui.Action("Esc", "Voltar")}
 
@@ -37,9 +37,9 @@ func TypingBox(canvas canvas.Canvas, area tui.Area, result TypingResult) {
 		{speed, append([]tui.Row{accuracy, raw}, letters...), keys},
 		{speed, {accuracy, raw}, keys},
 		{speed[:1], {accuracy}, keys},
-		{{{Text: fmt.Sprintf("%d ppm · %d%%", result.WPM, result.Accuracy), Style: tui.Title}}, keys},
+		{{{Text: fmt.Sprintf("%d ppm · %d%%", result.WPM, result.Accuracy), Style: tui.Title()}}, keys},
 	} {
-		options = append(options, tui.Dialog{Title: "Resultado", TitleStyle: tui.Title, Sections: sections})
+		options = append(options, tui.Dialog{Title: "Resultado", TitleStyle: tui.Title(), Sections: sections})
 	}
 	tui.DrawFirstFit(canvas, area, options...)
 }

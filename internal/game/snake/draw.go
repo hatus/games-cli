@@ -8,8 +8,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/canvas"
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
+	"github.com/hatus/go-libs/tui/canvas"
 
 	"github.com/hatus/games-cli/internal/loop"
 	"github.com/hatus/games-cli/internal/ui"
@@ -77,9 +77,9 @@ func drawGame(canvas canvas.Canvas, game *Game, top []Top) tui.Area {
 	tui.Frame(canvas, originX, originY, needCols, game.height+2)
 	if side {
 		edge := originX + needCols - 1
-		canvas.Put(edge, originY, "┬", tui.Border)
-		canvas.Put(edge, originY+section, "├", tui.Border)
-		canvas.Put(edge, originY+game.height+1, "┴", tui.Border)
+		canvas.Put(edge, originY, "┬", tui.Border())
+		canvas.Put(edge, originY+section, "├", tui.Border())
+		canvas.Put(edge, originY+game.height+1, "┴", tui.Border())
 	}
 	drawCells(canvas, game, originX, originY)
 	drawFooter(canvas, originX, originY+game.height+2, cols-originX)
@@ -131,7 +131,7 @@ func sideWidth(side bool) int {
 func drawHeader(canvas canvas.Canvas, game *Game, originX, originY, boardCols int) {
 	points := strconv.Itoa(game.score)
 	level := "Nível " + strconv.Itoa(game.Level())
-	canvas.Text(originX+1, originY-1, level, tui.Dim)
+	canvas.Text(originX+1, originY-1, level, tui.Dim())
 	// pontos no centro, ou mais à direita para não colar no nível
 	pointsX := originX + (boardCols-utf8.RuneCountInString(points))/2
 	minX := originX + 1 + utf8.RuneCountInString(level) + 2
@@ -143,20 +143,20 @@ func drawHeader(canvas canvas.Canvas, game *Game, originX, originY, boardCols in
 // divisória entre o placar e o ranking.
 func drawPanel(canvas canvas.Canvas, game *Game, divider, originY, section int, top []Top) {
 	inner := strings.Repeat("─", panelInner)
-	canvas.Text(divider, originY, "┬"+inner+"╮", tui.Border)
-	canvas.Text(divider, originY+game.height+1, "┴"+inner+"╯", tui.Border)
+	canvas.Text(divider, originY, "┬"+inner+"╮", tui.Border())
+	canvas.Text(divider, originY+game.height+1, "┴"+inner+"╯", tui.Border())
 	for y := 1; y <= game.height; y++ {
-		canvas.Put(divider+panelCols, originY+y, "│", tui.Border)
+		canvas.Put(divider+panelCols, originY+y, "│", tui.Border())
 	}
 	drawPoints(canvas, game, divider, originY, section)
 	fruits := strconv.Itoa(game.fruits)
 	fruitX := divider + panelInner - (4 + utf8.RuneCountInString(fruits))
 	fruitY := originY + section - 1
-	canvas.Text(fruitX, fruitY, "x", tui.Dim)
+	canvas.Text(fruitX, fruitY, "x", tui.Dim())
 	canvas.Wide(fruitX+1, fruitY, "🍎", fruitStyle)
-	canvas.Text(fruitX+3, fruitY, " "+fruits, tui.Dim)
-	canvas.Text(divider+2, fruitY, "Nível "+strconv.Itoa(game.Level()), tui.Dim)
-	canvas.Text(divider, originY+section, "├"+inner+"┤", tui.Border)
+	canvas.Text(fruitX+3, fruitY, " "+fruits, tui.Dim())
+	canvas.Text(divider+2, fruitY, "Nível "+strconv.Itoa(game.Level()), tui.Dim())
+	canvas.Text(divider, originY+section, "├"+inner+"┤", tui.Border())
 	canvas.Text(divider+2, originY+section+1, "Top 10", headerStyle)
 	drawTop(canvas, divider, originY+section+2, game.height-section-1, top)
 }
@@ -190,10 +190,10 @@ func drawTop(canvas canvas.Canvas, divider, y, room int, top []Top) {
 	x := divider + 2
 	switch {
 	case top == nil:
-		canvas.Text(x, y, "Recordes indisponíveis", tui.Dim)
+		canvas.Text(x, y, "Recordes indisponíveis", tui.Dim())
 		return
 	case len(top) == 0:
-		canvas.Text(x, y, "Sem recordes", tui.Dim)
+		canvas.Text(x, y, "Sem recordes", tui.Dim())
 		return
 	}
 	for i, row := range top[:min(len(top), max(room, 0))] {
@@ -202,15 +202,15 @@ func drawTop(canvas canvas.Canvas, divider, y, room int, top []Top) {
 			points = points[:5] + "…"
 		}
 		entry := fmt.Sprintf("%2d. %s", i+1, points)
-		canvas.Text(x, y+i, entry, tui.Dim)
+		canvas.Text(x, y+i, entry, tui.Dim())
 		if i == 0 {
 			crownX := x + utf8.RuneCountInString(entry)
 			if utf8.RuneCountInString(points) < 6 {
 				crownX++
 			}
-			canvas.Wide(crownX, y+i, "👑", tui.Dim)
+			canvas.Wide(crownX, y+i, "👑", tui.Dim())
 		}
-		canvas.Text(x+13, y+i, dateOrDash(row.Date), tui.Dim)
+		canvas.Text(x+13, y+i, dateOrDash(row.Date), tui.Dim())
 	}
 }
 

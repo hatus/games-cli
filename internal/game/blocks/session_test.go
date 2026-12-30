@@ -9,8 +9,8 @@ import (
 
 	"github.com/gdamore/tcell/v3"
 	"github.com/gdamore/tcell/v3/vt"
-	"github.com/hatus/cli-kit/canvas"
-	"github.com/hatus/cli-kit/screentest"
+	"github.com/hatus/go-libs/tui/canvas"
+	"github.com/hatus/go-libs/tui/screentest"
 
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"

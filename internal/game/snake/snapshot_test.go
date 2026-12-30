@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/hatus/go-libs/tui/screentest"
+
 	"github.com/hatus/games-cli/internal/input"
-	"github.com/hatus/games-cli/internal/snapshot"
 )
 
 // TestSnapshots guarda a aparência de cada tela para pegar mudança visual sem intenção.
 func TestSnapshots(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	scenes := []struct {
 		name string
 		play func(*fixture)
@@ -42,7 +43,7 @@ func TestSnapshots(t *testing.T) {
 }
 
 func TestSnapshotCountdown(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	fixture := newFixture(t, options{})
 	fixture.session.cfg["resume_seconds"] = 3
 	fixture.send(input.PauseToggle, input.PauseToggle)
@@ -50,7 +51,7 @@ func TestSnapshotCountdown(t *testing.T) {
 }
 
 func TestSnapshotSmallTerminal(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	fixture := newFixture(t, options{cols: 16, rows: 8})
 	shoot(fixture, [2]int{16, 8}, "pequeno-16x8")
 }
@@ -62,5 +63,5 @@ func shoot(f *fixture, size [2]int, name string) {
 	}
 	f.session.Draw()
 	f.screen.Show()
-	snapshot.Assert(f.t, f.term, size[0], size[1], name)
+	screentest.Assert(f.t, f.term, size[0], size[1], name)
 }

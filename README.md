@@ -447,7 +447,7 @@ comentário.
 
 ### cli-kit
 
-A base do terminal (telas e menu) vem do
+Os diretórios XDG ainda vêm do
 [`cli-kit`](https://github.com/hatus/cli-kit), na versão fixada em `go.mod`. O
 Dependabot abre o PR de atualização. Para atualizar à mão, veja antes as
 [releases](https://github.com/hatus/cli-kit/releases) (em `v0.x` uma versão
@@ -469,7 +469,8 @@ go work init ./cli-kit ./games-cli
 Antes do PR, valide com a versão publicada (`GOWORK=off make lint test`). Não
 use `replace` no `go.mod`.
 
-O som e a configuração vêm dos módulos
+A tela, o som e a configuração vêm dos módulos
+[`tui`](https://github.com/hatus/go-libs/tree/main/tui),
 [`sound`](https://github.com/hatus/go-libs/tree/main/sound) e
 [`config`](https://github.com/hatus/go-libs/tree/main/config) do `go-libs`,
 também fixados em `go.mod`. Para atualizar um deles à mão, rode

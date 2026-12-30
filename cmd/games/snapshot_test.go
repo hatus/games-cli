@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hatus/go-libs/tui/screentest"
+
 	"github.com/gdamore/tcell/v3"
 	"github.com/gdamore/tcell/v3/vt"
-
-	"github.com/hatus/games-cli/internal/snapshot"
 )
 
 func TestSnapshotMenu(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	for _, size := range [][2]int{{80, 24}, {30, 10}, {16, 6}} {
 		name := fmt.Sprintf("menu-%dx%d", size[0], size[1])
 		t.Run(name, func(t *testing.T) {
@@ -24,8 +24,8 @@ func TestSnapshotMenu(t *testing.T) {
 			done := make(chan result)
 			go func() { done <- testRig.run() }()
 			term := <-terms
-			waitForStableScreen(term, size)
-			snapshot.Assert(t, term, size[0], size[1], name)
+			waitForStableScreen(t, term, size)
+			screentest.Assert(t, term, size[0], size[1], name)
 			term.KeyTap(vt.KeyEsc)
 			expect(t, <-done, 0)
 		})
@@ -49,11 +49,12 @@ func sizedScreen(size [2]int, terms chan<- vt.MockTerm) func() (tcell.Screen, er
 
 // waitForStableScreen espera aparecer texto e o quadro parar de mudar: antes do
 // menu a tela já está limpa, e num runner lento ela fica parada assim.
-func waitForStableScreen(term vt.MockTerm, size [2]int) {
+func waitForStableScreen(t testing.TB, term vt.MockTerm, size [2]int) {
+	t.Helper()
 	last := ""
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
 		time.Sleep(100 * time.Millisecond)
-		now := snapshot.Take(term, size[0], size[1])
+		now := screentest.Take(t, term, size[0], size[1])
 		text, _, _ := strings.Cut(now, "--- estilos")
 		hasText := strings.TrimSpace(text) != ""
 		if now == last && hasText {

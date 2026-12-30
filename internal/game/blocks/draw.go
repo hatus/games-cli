@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
 
 	"github.com/hatus/games-cli/internal/ui"
 )
@@ -119,11 +119,11 @@ func (s *Session) drawWide(plan layout, originX, originY int) {
 	divider := originX + plan.boardCols() - 1
 	bottom := originY + plan.boardRows() - 1
 	tui.Frame(s.canvas, originX, originY, plan.cols, plan.boardRows())
-	s.canvas.Put(divider, originY, "┬", tui.Border)
+	s.canvas.Put(divider, originY, "┬", tui.Border())
 	for y := originY + 1; y < bottom; y++ {
-		s.canvas.Put(divider, y, "│", tui.Border)
+		s.canvas.Put(divider, y, "│", tui.Border())
 	}
-	s.canvas.Put(divider, bottom, "┴", tui.Border)
+	s.canvas.Put(divider, bottom, "┴", tui.Border())
 	s.drawBoard(originX+1, originY+1, plan.scale)
 
 	left := divider + 2
@@ -147,7 +147,7 @@ func (s *Session) drawNarrow(plan layout, originX, originY int) {
 }
 
 func (s *Session) drawValue(x, y int, label, value string) {
-	s.canvas.Text(x, y, label, tui.Dim)
+	s.canvas.Text(x, y, label, tui.Dim())
 	s.canvas.Text(x+len([]rune(label)), y, value, valueStyle)
 }
 
@@ -208,9 +208,9 @@ func (s *Session) drawTray(originX, originY int) {
 		x := originX + slot*slotCols
 		number := strconv.Itoa(slot + 1)
 		if slot == s.slot && s.over == nil {
-			s.canvas.Text(x, originY, ">"+number+"<", tui.Title)
+			s.canvas.Text(x, originY, ">"+number+"<", tui.Title())
 		} else {
-			s.canvas.Text(x+1, originY, number, tui.Dim)
+			s.canvas.Text(x+1, originY, number, tui.Dim())
 		}
 		style := palette[piece.Color]
 		if !s.game.CanPlaceAnywhere(piece) {
@@ -256,7 +256,7 @@ func (s *Session) drawOverlay(area tui.Area) {
 }
 
 func helpBox() tui.Dialog {
-	return tui.Dialog{Title: "Atalhos", TitleStyle: tui.Title, Sections: [][]tui.Row{{
+	return tui.Dialog{Title: "Atalhos", TitleStyle: tui.Title(), Sections: [][]tui.Row{{
 		tui.Action("↑↓←→", "mover"), tui.Action("wasd/hjkl", "mover"),
 		tui.Action("1-3", "peça"), tui.Action("Enter", "soltar"), tui.Action("<space>", "soltar"),
 		tui.Action("q", "sair"), tui.Action("Ctrl+C", "sai já"), tui.Action("?/Esc", "fecha"),

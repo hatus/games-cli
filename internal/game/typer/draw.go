@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
 
 	"github.com/hatus/games-cli/internal/ui"
 )
@@ -41,11 +41,11 @@ func (s *Session) Draw() {
 	top := max((rows-textLines-5)/2, 0)
 
 	if s.state == typing {
-		s.center(top, s.status(), tui.Title)
+		s.center(top, s.status(), tui.Title())
 	} else {
 		s.drawOptions(top)
 		if s.best.Exists {
-			s.center(top+1, fmt.Sprintf("recorde %d ppm", s.best.Points), tui.Dim)
+			s.center(top+1, fmt.Sprintf("recorde %d ppm", s.best.Points), tui.Dim())
 		}
 	}
 	s.drawText(x, top+3, width)
@@ -53,9 +53,9 @@ func (s *Session) Draw() {
 	message := min(top+3+textLines+1, rows-3)
 	switch {
 	case s.notice != "":
-		s.center(message, s.notice, tui.Title)
+		s.center(message, s.notice, tui.Title())
 	case s.state == idle:
-		s.center(message, "digite para começar", tui.Dim)
+		s.center(message, "digite para começar", tui.Dim())
 	}
 	s.drawFooter(message+1, rows-1)
 }
@@ -102,11 +102,11 @@ func (s *Session) drawOptions(y int) {
 	}
 	x := max(cols-length(gap), 0) / 2
 	for i, value := range values {
-		s.canvas.Text(x, y, names[i], tui.Dim)
+		s.canvas.Text(x, y, names[i], tui.Dim())
 		x += utf8.RuneCountInString(names[i])
 		style := tcell.StyleDefault
 		if optionField(i) == s.option {
-			style = tui.Selected
+			style = tui.Selected()
 		}
 		s.canvas.Text(x, y, value, style)
 		x += utf8.RuneCountInString(value) + gap
@@ -164,7 +164,7 @@ func (s *Session) drawWord(x, y, i int) int {
 		case position >= len(word.target):
 			letter, style = word.typed[position], wrongStyle
 		case position >= len(word.typed):
-			letter, style = word.target[position], tui.Dim
+			letter, style = word.target[position], tui.Dim()
 		case word.typed[position] == word.target[position]:
 			letter, style = word.target[position], tcell.StyleDefault
 		default:

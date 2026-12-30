@@ -3,7 +3,7 @@ package snake
 import (
 	"maps"
 
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
 
 	"github.com/hatus/games-cli/internal/config"
 )
