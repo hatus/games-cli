@@ -1,10 +1,10 @@
-// Package sound são os sons dos jogos; quem toca é o cli-kit/sound.
+// Package sound são os sons dos jogos; quem toca é o go-libs/sound.
 package sound
 
 import (
 	"time"
 
-	kit "github.com/hatus/cli-kit/sound"
+	kit "github.com/hatus/go-libs/sound"
 )
 
 const soundFailed = "não foi possível reproduzir o som do jogo"

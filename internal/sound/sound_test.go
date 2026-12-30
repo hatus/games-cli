@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	kit "github.com/hatus/cli-kit/sound"
+	kit "github.com/hatus/go-libs/sound"
 )
 
 // Ligado toca no volume do sistema; desligado, mudo.
