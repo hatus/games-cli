@@ -1,4 +1,4 @@
-// Package config monta a configuração dos jogos sobre o cli-kit/config: padrões
+// Package config monta a configuração dos jogos sobre o go-libs/config: padrões
 // do código, depois games.yaml, depois <jogo>.yaml, com as chaves comuns a todos
 // os jogos.
 package config
@@ -7,22 +7,22 @@ import (
 	"os"
 	"slices"
 
-	kit "github.com/hatus/cli-kit/config"
 	"github.com/hatus/cli-kit/xdg"
+	lib "github.com/hatus/go-libs/config"
 )
 
-// Kind, Field e Values são os do cli-kit.
+// Kind, Field e Values são os do go-libs.
 type (
-	Kind   = kit.Kind
-	Field  = kit.Field
-	Values = kit.Values
+	Kind   = lib.Kind
+	Field  = lib.Field
+	Values = lib.Values
 )
 
 // Tipos aceitos.
 const (
-	String = kit.String
-	Int    = kit.Int
-	Bool   = kit.Bool
+	String = lib.String
+	Int    = lib.Int
+	Bool   = lib.Bool
 )
 
 // Chaves de todos os jogos.
@@ -48,14 +48,18 @@ func Dir() string {
 // Load lê games.yaml e <game>.yaml de dir sobre os padrões de schema e Common.
 // dir vazio não lê nada; game vazio lê só o games.yaml.
 func Load(dir, game string, schema []Field) (Values, []string) {
-	return kit.Load(dir, []string{"games", game}, slices.Concat(Common, schema))
+	names := []string{"games"}
+	if game != "" {
+		names = append(names, game)
+	}
+	return lib.Load(dir, names, slices.Concat(Common, schema))
 }
 
 // Save grava em <dir>/<game>.yaml as chaves de changes e só elas, como o
-// cli-kit/config.
+// go-libs/config.
 func Save(dir, game string, schema []Field, changes Values) error {
-	return kit.Save(dir, game, slices.Concat(Common, schema), changes)
+	return lib.Save(dir, game, slices.Concat(Common, schema), changes)
 }
 
 // SaveReason é o motivo curto de uma falha de Save, para mostrar na tela.
-func SaveReason(err error) string { return kit.SaveReason(err) }
+func SaveReason(err error) string { return lib.SaveReason(err) }
