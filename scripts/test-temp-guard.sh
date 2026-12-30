@@ -3,6 +3,9 @@
 # remover ou alterar nada, quando o mktemp -d falha ou devolve um caminho que não
 # serve. Roda cópias deles num repositório falso, com um PATH só de dublês: os
 # que alterariam arquivos ou chamariam outro programa apenas anotam a chamada.
+# O código dos dublês é fixo: os caminhos chegam por variáveis de ambiente.
+#
+# Sai com 0 se tudo passar, 1 se algo falhar e 77 se a prova for pulada.
 #
 # Uso: scripts/test-temp-guard.sh
 set -u
@@ -16,8 +19,8 @@ die() {
 # dublê não intercepta redirecionamento: com a raiz gravável, um script sem a
 # guarda escreveria em caminhos como /out
 if [[ -w / ]]; then
-  echo "test-temp-guard: pulado, a raiz do sistema é gravável"
-  exit 0
+  echo "PULADO test-temp-guard: a raiz do sistema é gravável"
+  exit 77
 fi
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd) || die "não achei o repositório"
@@ -29,6 +32,11 @@ if ! { [[ "$tmp" == /* && -d "$tmp" && ! -L "$tmp" && -O "$tmp" ]] &&
   die "caminho temporário inválido: '$tmp'"
 fi
 trap 'rm -rf "${sandbox:?}"' EXIT
+# os dublês são achados pelo PATH, que separa as entradas por ":", e o grep -F
+# trata cada linha do padrão como um padrão à parte
+case $sandbox in
+  *:* | *$'\n'*) die "caminho temporário com ':' ou quebra de linha: '$sandbox'" ;;
+esac
 
 stubs="$sandbox/bin"
 log="$sandbox/ops.log"
@@ -39,16 +47,34 @@ ln -s "$sandbox/vazio" "$sandbox/link" || die "não criei o symlink"
 cp "$repo/scripts/test-install.sh" "$repo/scripts/test-third-party-licenses.sh" \
   "$sandbox/repo/scripts/" || die "não copiei os scripts"
 
-for name in rm cp mv ln mkdir chmod tar sed env go bash; do
-  printf '#!/bin/sh\necho "%s $*" >>"%s"\n' "$name" "$log" >"$stubs/$name"
-done
-# os três só leem, e os scripts precisam deles até a guarda
-for name in dirname uname ls; do
-  printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$name")" >"$stubs/$name"
-done
-# shellcheck disable=SC2016 # as variáveis são do dublê
-printf '#!/bin/sh\nprintf %%s "$FAKE_MKTEMP_OUT"\nexit "$FAKE_MKTEMP_RC"\n' >"$stubs/mktemp"
-chmod +x "$stubs"/* || die "não montei os dublês"
+real_path=$PATH
+
+# make_stubs <diretório>
+make_stubs() {
+  local dir=$1 name
+  mkdir -p "$dir" || die "não criei o diretório dos dublês"
+  for name in rm cp mv ln mkdir chmod tar sed env go bash; do
+    cat >"$dir/$name" <<'EOF' || die "não montei os dublês"
+#!/bin/sh
+printf '%s\n' "${0##*/} $*" >>"${TEMP_GUARD_LOG:?}"
+EOF
+  done
+  # os três só leem, e os scripts precisam deles até a guarda
+  for name in dirname uname ls; do
+    cat >"$dir/$name" <<'EOF' || die "não montei os dublês"
+#!/bin/sh
+PATH=${TEMP_GUARD_PATH:?}
+exec "${0##*/}" "$@"
+EOF
+  done
+  cat >"$dir/mktemp" <<'EOF' || die "não montei os dublês"
+#!/bin/sh
+printf %s "$FAKE_MKTEMP_OUT"
+exit "$FAKE_MKTEMP_RC"
+EOF
+  chmod +x "$dir"/* || die "não montei os dublês"
+}
+make_stubs "$stubs"
 
 fail=0
 check() { # check <descrição> <comando de teste...>
@@ -66,7 +92,8 @@ check() { # check <descrição> <comando de teste...>
 run() {
   : >"$log"
   (cd "$sandbox/cwd" &&
-    PATH="$stubs" FAKE_MKTEMP_RC="$2" FAKE_MKTEMP_OUT="$3" \
+    PATH="$stubs" TEMP_GUARD_PATH="$real_path" TEMP_GUARD_LOG="$log" \
+      FAKE_MKTEMP_RC="$2" FAKE_MKTEMP_OUT="$3" \
       "$BASH" "$sandbox/repo/scripts/$1" >"$sandbox/out" 2>"$sandbox/err")
   rc=$?
 }
@@ -96,10 +123,46 @@ for script in test-install.sh test-third-party-licenses.sh; do
   mkdir "$sandbox/valido-$script" || die "não criei o diretório válido"
   run "$script" 0 "$sandbox/valido-$script"
   check "$script, diretório válido: segue e limpa só ele" \
-    grep -qx "rm -rf $sandbox/valido-$script" "$log"
+    grep -Fqx -- "rm -rf $sandbox/valido-$script" "$log"
 done
 
 check "o diretório com conteúdo fica intacto" \
   test "$(cat "$sandbox/sentinela/arquivo")" = "intacto"
+
+# caminhos são só dados: dublês, registro e diretório temporário ficam num
+# diretório de nome hostil. Os comandos injetados usam só builtins do sh, porque
+# os dublês rodam sem PATH para outros programas.
+# shellcheck disable=SC2016 # os nomes são literais
+hostile=(
+  'com espaço'
+  'var-$FAKE_MKTEMP_RC'
+  'subst-$(>INJETADO-subst)'
+  'crase-`>INJETADO-crase`'
+  'aspas-"; >INJETADO-aspas; echo "'
+  "apostrofo-'; >INJETADO-apostrofo; '"
+  'separador; >INJETADO-separador & |'
+  'barra-\c\n\t'
+  'glob-[x]*?'
+)
+# destino para onde o registro iria se $FAKE_MKTEMP_RC fosse expandido
+mkdir -p "$sandbox/hostil/var-0" || die "não criei a isca"
+
+for name in "${hostile[@]}"; do
+  dir="$sandbox/hostil/$name"
+  stubs="$dir/bin"
+  log="$dir/ops.log"
+  make_stubs "$stubs"
+  mkdir "$dir/valido" || die "não criei o diretório válido"
+  run test-third-party-licenses.sh 0 "$dir/valido"
+  check "caminho '$name': registro literal no destino" \
+    grep -Fqx -- "rm -rf $dir/valido" "$log"
+  check "caminho '$name': nada é interpretado" \
+    test -z "$(find "$sandbox" -name 'INJETADO*')"
+  # um marcador deixado por um caso não pode reprovar os seguintes
+  find "$sandbox" -name 'INJETADO*' -exec rm -f {} + || die "não removi o marcador"
+done
+
+check "o registro não é desviado para outro diretório" \
+  test ! -e "$sandbox/hostil/var-0/ops.log"
 
 exit $fail

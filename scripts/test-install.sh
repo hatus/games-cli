@@ -219,7 +219,14 @@ check "pacote sem avisos: instala o binário" test "$("$bin" --version)" = "game
 check "pacote sem avisos: não cria o arquivo" test ! -e "$notices"
 check "pacote sem avisos: nada no stderr além do PATH" test "$(grep -vc 'não está no PATH' "$work/err")" -eq 0
 
-# 13. os testes param, sem tocar em nada, se o mktemp -d falhar
-check "guarda do diretório temporário" "$BASH" "$repo/scripts/test-temp-guard.sh"
+# 13. os testes param, sem tocar em nada, se o mktemp -d falhar. A guarda sai com
+# 77 quando é pulada, o que não conta como aprovação nem como falha
+"$BASH" "$repo/scripts/test-temp-guard.sh"
+guard=$?
+if [[ $guard -eq 77 ]]; then
+  echo "PULADO guarda do diretório temporário"
+else
+  check "guarda do diretório temporário" test "$guard" -eq 0
+fi
 
 exit $fail
