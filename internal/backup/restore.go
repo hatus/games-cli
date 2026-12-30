@@ -62,6 +62,9 @@ func checkDB(ctx context.Context, file string) (report []string, err error) {
 
 // Restore restaura o backup e devolve o relatório, uma linha por item.
 func Restore(ctx context.Context, opts Options) ([]string, error) {
+	if opts.dbPath() == "" {
+		return nil, score.ErrNoPath // nada é extraído nem criado sem destino
+	}
 	if info, err := os.Stat(opts.File); err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("não existe: %s", opts.File)
 	}

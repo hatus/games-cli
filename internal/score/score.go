@@ -21,7 +21,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hatus/cli-kit/xdg"
+	"github.com/hatus/go-libs/config/xdg"
 	"modernc.org/sqlite" // registra o driver "sqlite", sem CGO
 	sqlite3 "modernc.org/sqlite/lib"
 )
@@ -52,12 +52,20 @@ const (
 	busyTimeout    = 3 * time.Second
 )
 
-// DefaultPath é GAMES_CLI_DB, senão o arquivo no diretório de dados do XDG.
+// ErrNoPath diz que não há onde guardar o banco.
+var ErrNoPath = errors.New("banco de recordes indisponível: defina GAMES_CLI_DB, ou XDG_DATA_HOME ou HOME com caminho absoluto")
+
+// DefaultPath é GAMES_CLI_DB, senão o arquivo no diretório de dados do XDG. Sem
+// caminho absoluto para o XDG, é vazio.
 func DefaultPath() string {
 	if path := os.Getenv("GAMES_CLI_DB"); path != "" {
 		return path
 	}
-	return filepath.Join(xdg.DataDir("games-cli"), "scores.db")
+	dir, err := xdg.DataDir("games-cli")
+	if err != nil {
+		return "" // sem o Join, que poria o banco no diretório atual
+	}
+	return filepath.Join(dir, "scores.db")
 }
 
 // OpenDB abre o arquivo com busy_timeout e WAL, sem migrar. Usa uma conexão
@@ -186,6 +194,9 @@ type Store struct {
 
 // Open cria o diretório e o banco se preciso, e migra.
 func Open(path string) (*Store, error) {
+	if path == "" {
+		return nil, ErrNoPath
+	}
 	fail := func(err error) (*Store, error) {
 		return nil, fmt.Errorf("banco de recordes indisponível (%s): %w", path, err)
 	}

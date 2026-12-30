@@ -36,20 +36,21 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
   read at runtime. The database lives in the XDG data dir, and so do the sounds
   (`sounds/*.wav`), which `install.sh` overwrites on every run.
 
-`cli-kit` (`github.com/hatus/cli-kit`) provides only `xdg`; a fix in it is made
-there. `go.mod` pins the version: update it with
-`go get github.com/hatus/cli-kit@vX.Y.Z && go mod tidy` and validate with
-`GOWORK=off`. A `go.work` outside the repository is optional, for local kit
-changes; never add a `replace` to `go.mod`. `scripts/test-install.sh` builds with
-`GOWORK=off`; to try it against a local `cli-kit`, set `GOWORK` to the absolute
-path of your `go.work` file.
+`sound` (system player), `config` (YAML load and save, plus `config/xdg`, the
+user directories) and `tui` (`canvas`, `runloop`, `screentest`, the base of
+`input`, dialog, menu, settings and footer hints) are modules of
+`github.com/hatus/go-libs`; a fix in them is made there. `go.mod` pins the
+versions: update one with `go get github.com/hatus/go-libs/<module>@vX.Y.Z &&
+go mod tidy` and validate with `GOWORK=off`. A `go.work` outside the repository
+is optional, for local library changes; never add a `replace` to `go.mod`.
+`scripts/test-install.sh` builds with `GOWORK=off`; to try it against a local
+`go-libs`, set `GOWORK` to the absolute path of your `go.work` file.
 
-`sound` (system player), `config` (YAML load and save) and `tui` (`canvas`,
-`runloop`, `screentest`, the base of `input`, dialog, menu, settings and footer
-hints) are modules of `github.com/hatus/go-libs`; a fix in them is made there,
-and `go.mod` pins their versions too.
+XDG variables count only when absolute, in the program and in `install.sh`
+alike. Without an absolute base the directory is empty: check it before any
+`filepath.Join`, which would turn it into a path in the current directory.
 
-A `cli-kit` or `go-libs` bump is `chore(deps)`, which cuts no release; if it fixes something
+A `go-libs` bump is `chore(deps)`, which cuts no release; if it fixes something
 users see, title the squash commit `fix(deps)`.
 
 ## Code conventions

@@ -45,7 +45,7 @@ check "não cita o HOME" test "$(grep -cF "$HOME/" "$output")" -eq 0
 check "não cita o cache de módulos" test "$(grep -cF "$(go env GOMODCACHE)" "$output")" -eq 0
 check "cita o Go" grep -q "^Go go[0-9.]*: LICENSE$" "$output"
 check "cita o tcell" grep -q "^github.com/gdamore/tcell/v3 v[0-9.]*: LICENSE$" "$output"
-check "não trata o cli-kit como terceiro" test "$(grep -c '^github.com/hatus/' "$output")" -eq 0
+check "não trata o go-libs como terceiro" test "$(grep -c '^github.com/hatus/' "$output")" -eq 0
 
 # cache temporário, abastecido pelo da máquina, sem a licença de um módulo
 toolchain=$(go env GOROOT)

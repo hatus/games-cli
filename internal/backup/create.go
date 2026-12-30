@@ -16,6 +16,9 @@ import (
 // Create gera o backup e devolve o caminho do arquivo.
 func Create(ctx context.Context, opts Options) (created string, err error) {
 	defer func() { err = interrupted(ctx, err) }()
+	if opts.dbPath() == "" {
+		return "", score.ErrNoPath // antes de reservar o arquivo de saída
+	}
 	file := opts.File
 	if file == "" {
 		file = "games-cli-backup-" + stamp() + ".tar.gz"
