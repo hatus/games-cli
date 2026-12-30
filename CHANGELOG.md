@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3](https://github.com/hatus/games-cli/compare/v0.6.2...v0.6.3) (2026-12-30)
+
+
+### Correções
+
+* sanitiza caracteres de controle na saída ([#27](https://github.com/hatus/games-cli/issues/27)) ([de8049f](https://github.com/hatus/games-cli/commit/de8049f9af9718ee5ef79427ab730b682c80e196))
+
 ## [0.6.2](https://github.com/hatus/games-cli/compare/v0.6.1...v0.6.2) (2026-12-30)
 
 
