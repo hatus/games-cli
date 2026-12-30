@@ -37,8 +37,7 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
   (`sounds/*.wav`), which `install.sh` overwrites on every run.
 
 `cli-kit` (`github.com/hatus/cli-kit`) provides `canvas`, `screentest`, `xdg`,
-`runloop`, `tui` (dialog, menu, settings, footer hints), `config` (YAML load and
-save) and the base of `input`; a fix in them is made
+`runloop`, `tui` (dialog, menu, settings, footer hints) and the base of `input`; a fix in them is made
 there. `go.mod` pins the version: update it with
 `go get github.com/hatus/cli-kit@vX.Y.Z && go mod tidy` and validate with
 `GOWORK=off`. A `go.work` outside the repository is optional, for local kit
@@ -46,8 +45,9 @@ changes; never add a `replace` to `go.mod`. `scripts/test-install.sh` builds wit
 `GOWORK=off`; to try it against a local `cli-kit`, set `GOWORK` to the absolute
 path of your `go.work` file.
 
-`sound` (system player) is the `github.com/hatus/go-libs/sound` module; a fix
-in it is made in `go-libs`, and `go.mod` pins its version too.
+`sound` (system player) and `config` (YAML load and save) are modules of
+`github.com/hatus/go-libs`; a fix in them is made there, and `go.mod` pins their
+versions too.
 
 A `cli-kit` or `go-libs` bump is `chore(deps)`, which cuts no release; if it fixes something
 users see, title the squash commit `fix(deps)`.
@@ -132,7 +132,7 @@ first two to temporary paths when running the game by hand: the real
 |---|---|
 | `.golangci.yml` | linters and thresholds behind the code conventions |
 | `cmd/games/` | dispatcher (`main.go`: `(*app).run(args) int`), `registry.go`, `data.go` (scores/backup/restore), `play.go` (screen and signals) |
-| `internal/config/` | on top of `cli-kit/config`: common keys, config dir, defaults → `games.yaml` → `<game>.yaml` |
+| `internal/config/` | on top of `go-libs/config`: common keys, config dir, defaults → `games.yaml` → `<game>.yaml` |
 | `internal/score/` | `Best` (the record a game read and the rule for beating it), SQLite scores, `PRAGMA user_version` migrations, WAL |
 | `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1: `create.go`, `restore.go` (database), `canonical.go` (validation and the canonical copy), `saved.go` (the `.bak` copies), `restore_config.go` (`.yaml`), `archive.go`, `files.go` |
 | `internal/input/` | tcell events → typed events, on top of `cli-kit/input`: `Translate` (adds `P` pause and `?` help) and `Typing` (every printable rune, Backspace, paste) and `Placing` (`Translate` with space as `Place`, so `p` never drops a piece) |
