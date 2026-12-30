@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.4](https://github.com/hatus/games-cli/compare/v0.6.3...v0.6.4) (2026-12-30)
+
+
+### Correções
+
+* **deps:** usa o tui do go-libs ([#32](https://github.com/hatus/games-cli/issues/32)) ([23c3d63](https://github.com/hatus/games-cli/commit/23c3d63f801b210c501b75da756fefc6b13116b0))
+* usa só caminho absoluto para os diretórios do XDG ([#34](https://github.com/hatus/games-cli/issues/34)) ([38b2a71](https://github.com/hatus/games-cli/commit/38b2a7122cb45a95db6c2124ceb8ecff68744990))
+
 ## [0.6.3](https://github.com/hatus/games-cli/compare/v0.6.2...v0.6.3) (2026-12-30)
 
 
