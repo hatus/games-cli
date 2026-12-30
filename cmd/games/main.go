@@ -100,8 +100,12 @@ func stdinAndStdoutAreTerminals() bool {
 	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
 }
 
+// screenOptions vale para a tela real e para a dos testes: o tcell descarta os
+// caracteres de controle do texto desenhado.
+var screenOptions = []tcell.TerminfoScreenOption{tcell.OptSanitizeContent(true)}
+
 func openScreen() (tcell.Screen, error) {
-	screen, err := tcell.NewScreen()
+	screen, err := tcell.NewScreen(screenOptions...)
 	if err != nil {
 		return nil, err
 	}

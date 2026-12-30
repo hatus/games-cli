@@ -35,7 +35,7 @@ func TestSnapshotMenu(t *testing.T) {
 func sizedScreen(size [2]int, terms chan<- vt.MockTerm) func() (tcell.Screen, error) {
 	return func() (tcell.Screen, error) {
 		term := vt.NewMockTerm(vt.MockOptSize{X: vt.Col(size[0]), Y: vt.Row(size[1])})
-		screen, err := tcell.NewTerminfoScreenFromTty(term)
+		screen, err := tcell.NewTerminfoScreenFromTty(term, screenOptions...)
 		if err != nil {
 			return nil, err
 		}

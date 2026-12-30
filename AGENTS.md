@@ -23,7 +23,8 @@ texts are in Portuguese (Brazilian). Commit only when the user asks.
   fit) and `games <name>` plays. Pausing when the terminal loses focus works
   through focus reporting (`EnableFocus` / `EventFocus`), which any terminal sends.
 - **One game loop goroutine.** A `panic` in another goroutine would not restore
-  the terminal. Keep `defer screen.Fini()` and the signal handling in `start`.
+  the terminal. Keep the deferred `screen.Fini()` in `onScreen` and the signal
+  handling in `notifySignals`.
 - **Warnings go to stderr only after the screen closes**: in game mode the text
   would be lost.
 - **A game writes only `<game>.yaml`**, through `Env.SaveConfig`, and only the
@@ -127,7 +128,7 @@ first two to temporary paths when running the game by hand: the real
 | Path | Role |
 |---|---|
 | `.golangci.yml` | linters and thresholds behind the code conventions |
-| `cmd/games/` | dispatcher (`main.go`: `run(args, stdout, stderr) int`), `registry.go`, `data.go` (scores/backup/restore), `play.go` (screen and signals) |
+| `cmd/games/` | dispatcher (`main.go`: `(*app).run(args) int`), `registry.go`, `data.go` (scores/backup/restore), `play.go` (screen and signals) |
 | `internal/config/` | on top of `cli-kit/config`: common keys, config dir, defaults → `games.yaml` → `<game>.yaml` |
 | `internal/score/` | `Best` (the record a game read and the rule for beating it), SQLite scores, `PRAGMA user_version` migrations, WAL |
 | `internal/backup/` | `games backup` / `games restore` (`--merge`, `--force`), tar.gz format 1: `create.go`, `restore.go` (database), `canonical.go` (validation and the canonical copy), `saved.go` (the `.bak` copies), `restore_config.go` (`.yaml`), `archive.go`, `files.go` |
@@ -154,8 +155,8 @@ Create a package like `internal/game/snake` with a `Definition() game.Game`
 `Description`, `Schema`, `Size` (nil if it fills the terminal), `Play`), add it to `builtinGames()` in
 `cmd/games/registry.go`, and add `conf/<name>.yaml.example` with every schema
 key at its default value (`TestExampleConfigsMatchSchemas` checks it). Keep the
-rules in pure code and test them without a tty; test the session with the
-`SimulationScreen`.
+rules in pure code and test them without a tty; draw the session on a simulated
+screen (`screentest.New` from `cli-kit`).
 
 Pause reasons in `internal/loop`: `focus` (focus-out; focus-in resumes it),
 `user` (`p`/space/`P`; only `p`/space resume it) and `small` (terminal too
