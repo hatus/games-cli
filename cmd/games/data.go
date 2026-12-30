@@ -69,7 +69,8 @@ func scoresReport(store *score.Store, names []string) (string, error) {
 	return out.String(), nil
 }
 
-// printable troca por espaço os caracteres de controle de um texto do banco.
+// printable troca por espaço os caracteres de controle de um texto de fora: um
+// valor do banco ou uma linha que cita um caminho.
 func printable(text string) string { return controlChars.ReplaceAllString(text, " ") }
 
 // metaSuffix é o que a partida guardou em meta e cabe no fim da linha do `games
@@ -116,7 +117,7 @@ func (a *app) backup(args []string) int {
 	if err != nil {
 		return a.fail(1, "%v", err)
 	}
-	a.out("backup: " + file + "\n")
+	a.out("backup: " + printable(file) + "\n")
 	return 0
 }
 
@@ -145,7 +146,7 @@ func (a *app) restore(args []string) int {
 		return a.fail(1, "%v", err)
 	}
 	for _, line := range report {
-		a.out(line + "\n")
+		a.out(printable(line) + "\n")
 	}
 	return 0
 }

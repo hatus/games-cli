@@ -18,6 +18,7 @@ import (
 
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/score"
+	"github.com/hatus/games-cli/internal/snapshot"
 )
 
 // result é o que um comando devolveu.
@@ -61,7 +62,7 @@ func (r *rig) withTerminal() {
 	r.terms = make(chan vt.MockTerm, 4)
 	r.app.openScreen = func() (tcell.Screen, error) {
 		term := vt.NewMockTerm(vt.MockOptSize{X: 80, Y: 24})
-		screen, err := tcell.NewTerminfoScreenFromTty(term)
+		screen, err := tcell.NewTerminfoScreenFromTty(term, screenOptions...)
 		if err != nil {
 			return nil, err
 		}
@@ -337,6 +338,7 @@ func TestSignalEndsGameWithCode(t *testing.T) {
 }
 
 func TestMenuPlaysAGameAndComesBack(t *testing.T) {
+	snapshot.Env(t)
 	testRig := newRig(t)
 	testRig.withTerminal()
 	done := make(chan result)
@@ -369,6 +371,7 @@ func TestMenuPlaysAGameAndComesBack(t *testing.T) {
 // Sem SIGHUP, a leitura do tty falhando no meio da partida (EOF) tem de fechar o
 // menu também: o tcell entrega um único EventError e o menu esperaria para sempre.
 func TestMenuClosesWhenTheTerminalIsGone(t *testing.T) {
+	snapshot.Env(t)
 	testRig := newRig(t)
 	testRig.withTerminal()
 	done := make(chan result)
@@ -511,5 +514,53 @@ func TestRestoreStripsControlChars(t *testing.T) {
 	contains(t, got.err, "entrada inesperada", "recusa")
 	if strings.ContainsAny(got.err, "\x1b\x07\u009b") {
 		t.Errorf("erro com caracteres de controle: %q", got.err)
+	}
+}
+
+// Os caminhos vêm de quem roda (argumento, variável de ambiente): o relatório do
+// backup e do restore não pode mandar escape ao terminal por eles.
+func TestBackupAndRestoreStripControlCharsFromPaths(t *testing.T) {
+	testRig := newRig(t)
+	hostile := filepath.Join(testRig.dir, "ação\x1b]0;x\x07\u009b31m")
+	if err := os.MkdirAll(hostile, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GAMES_CLI_DB", filepath.Join(hostile, "scores.db"))
+	store, err := score.Open(score.DefaultPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, recordErr := store.Record("snake", 7, 95, nil)
+	if err := errors.Join(recordErr, store.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	file := filepath.Join(hostile, "b.tar.gz")
+	backup := testRig.run("backup", file)
+	expect(t, backup, 0)
+	restore := testRig.run("restore", file)
+	expect(t, restore, 0)
+	for _, out := range []string{backup.out, restore.out} {
+		if strings.ContainsAny(out, "\x1b\x07\u009b") {
+			t.Errorf("saída com caracteres de controle: %q", out)
+		}
+		contains(t, out, "ação", "o nome acentuado fica intacto")
+	}
+}
+
+// A tela descarta os caracteres de controle do texto que os jogos desenham.
+func TestScreenDropsControlChars(t *testing.T) {
+	snapshot.Env(t)
+	screen, err := tcell.NewTerminfoScreenFromTty(vt.NewMockTerm(vt.MockOptSize{X: 80, Y: 24}), screenOptions...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := start(screen); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	screen.PutStr(0, 0, "\x1bá")
+	if got, _, _ := screen.Get(0, 0); got != "á" {
+		t.Errorf("célula = %q, esperava %q", got, "á")
 	}
 }
