@@ -6,6 +6,8 @@ conf/*.yaml.bak-*
 # build da versão Go
 /dist/
 /games
+# gerado pelo goreleaser (scripts/third-party-licenses.sh)
+/THIRD_PARTY_LICENSES
 # config e banco do make dev
 /.dev/
 # handoff local entre sessões de agentes

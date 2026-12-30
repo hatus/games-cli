@@ -71,7 +71,8 @@ games blocks
 ```
 
 O instalador baixa o último release, confere o sha256, instala em
-`~/.local/bin/games` e cria as configs em `~/.config/games-cli/`.
+`~/.local/bin/games`, cria as configs em `~/.config/games-cli/`, copia os sons e
+os avisos de licença de terceiros para `~/.local/share/games-cli/`.
 
 > [!NOTE]
 > Coloque `~/.local/bin` no `PATH` para chamar `games` de qualquer pasta.
@@ -90,6 +91,9 @@ Rode a mesma linha de novo. A config que você editou fica como está.
 curl -fsSL <url do install.sh> | GAMES_CLI_VERSION=0.1.0 bash
 ```
 
+Releases antigos não trazem o `THIRD_PARTY_LICENSES`: a instalação segue igual,
+sem copiá-lo. O de uma versão instalada antes continua no lugar.
+
 </details>
 
 <details>
@@ -99,7 +103,7 @@ curl -fsSL <url do install.sh> | GAMES_CLI_VERSION=0.1.0 bash
 rm ~/.local/bin/games
 ```
 
-Config fica em `~/.config/games-cli/`; recordes e sons, em
+Config fica em `~/.config/games-cli/`; recordes, sons e avisos de licença, em
 `~/.local/share/games-cli/`. Apague se quiser.
 
 </details>
@@ -407,6 +411,7 @@ make sounds                      # regera os .wav de sounds/
 make gif                         # regrava GIFs e prints do README (precisa de vhs e python3)
 make gif GIFS=blocks             # só o de um jogo
 bash scripts/test-install.sh     # testa o install.sh contra um release local
+bash scripts/test-third-party-licenses.sh   # testa os avisos de licença
 ```
 
 Fora do `make dev`, aponte `GAMES_CLI_CONF` e `GAMES_CLI_DB` para caminhos
@@ -414,6 +419,31 @@ temporários, para não mexer nos seus recordes, e `GAMES_CLI_SOUNDS=sounds` par
 ouvir os sons do repositório.
 
 Convenções para agentes e contribuidores: [`AGENTS.md`](AGENTS.md).
+
+### Gates, pacotes e release
+
+A CI roda em todo PR, em todo push na `main` e uma vez por semana, no Ubuntu e
+no macOS: `go mod tidy -diff`, `go build`, `go vet`, `golangci-lint` (que também
+cobra o `gofmt`), `go test -race`, os testes dos avisos de licença e do
+instalador e, no Ubuntu, o `shellcheck` e os pacotes de teste. O `govulncheck`
+roda à parte.
+
+Para gerar e conferir os pacotes sem publicar nada:
+
+```bash
+goreleaser release --snapshot --clean   # os quatro pacotes em dist/
+bash scripts/check-packages.sh          # confere o conteúdo de cada um
+```
+
+Cada pacote traz o binário, `LICENSE`, `README.md`, `THIRD_PARTY_LICENSES`, os
+exemplos de config e os sons. O release é do
+[release-please](https://github.com/googleapis/release-please): o merge do PR de
+release cria a tag, e o GoReleaser compila essa tag, sem alterar `go.mod` nem
+`go.sum`.
+
+A CI e o release usam o GoReleaser `v2.20.7`; a CI usa o `golangci-lint`
+`v2.15.0`. As GitHub Actions estão fixadas pelo SHA do commit, com a versão no
+comentário.
 
 ### cli-kit
 
@@ -451,3 +481,7 @@ use `replace` no `go.mod`.
 ## Licença
 
 [MIT](LICENSE) © hatus
+
+O binário inclui o Go e módulos de terceiros, cada um sob a própria licença. Os
+textos vão no `THIRD_PARTY_LICENSES` de cada pacote, gerado no release por
+[`scripts/third-party-licenses.sh`](scripts/third-party-licenses.sh).

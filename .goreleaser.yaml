@@ -3,9 +3,10 @@ version: 2
 
 project_name: games-cli
 
+# O release não roda go mod tidy: compila o go.mod e o go.sum que a CI testou.
 before:
   hooks:
-    - go mod tidy
+    - bash scripts/third-party-licenses.sh
 
 builds:
   - id: games
@@ -27,6 +28,7 @@ archives:
     files:
       - LICENSE
       - README.md
+      - THIRD_PARTY_LICENSES
       - conf/*.yaml.example
       - sounds/*.wav
 
