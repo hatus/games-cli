@@ -3,7 +3,7 @@ package blocks
 import (
 	"time"
 
-	"github.com/hatus/cli-kit/canvas"
+	"github.com/hatus/go-libs/tui/canvas"
 
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"

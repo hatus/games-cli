@@ -20,6 +20,8 @@ github.com/hatus/go-libs/config v0.1.0 h1:KyYGxjXQErsRBW4HU2KRMOojK086DL/bZ9tsx2
 github.com/hatus/go-libs/config v0.1.0/go.mod h1:x4csBoUe0l0Cu41kUQxYVJI7dB29mWN/hB37ErBNtN0=
 github.com/hatus/go-libs/sound v0.1.0 h1:74ZdQY55fB9RHGL3njeFO17Voxoh+Hw0I+RhJ/0ttvg=
 github.com/hatus/go-libs/sound v0.1.0/go.mod h1:I6oX25nq0Yrez6y9z1s0GQujAi47N6cuQHdxURczn60=
+github.com/hatus/go-libs/tui v0.1.0 h1:buOdDVOQDPmPxRxLXTG+jN9kj/d4KZX6p/QKyDFbJiQ=
+github.com/hatus/go-libs/tui v0.1.0/go.mod h1:OJza2NfUk6LvynzTAZjPkgQxqRskY+ahy3E2k/ilUs4=
 github.com/lucasb-eyer/go-colorful v1.4.1 h1:1EO+WB73+EH8EVbzlrG3KLAfEypQWVHIBqlTf+2hNss=
 github.com/lucasb-eyer/go-colorful v1.4.1/go.mod h1:R4dSotOR9KMtayYi1e77YzuveK+i7ruzyGqttikkLy0=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=

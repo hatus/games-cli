@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/screentest"
+	"github.com/hatus/go-libs/tui/screentest"
 
 	"github.com/hatus/games-cli/internal/config"
 	"github.com/hatus/games-cli/internal/game"

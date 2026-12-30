@@ -1,5 +1,5 @@
 // Package ui são as telas dos jogos: pausa, contagem, ajuda, confirmação de
-// saída, game over e resultado da digitação. As caixas vêm de cli-kit/tui.
+// saída, game over e resultado da digitação. As caixas vêm de go-libs/tui.
 //
 // Todo texto é de uma coluna por caractere (sem emoji nem CJK).
 package ui
@@ -8,8 +8,8 @@ import (
 	"fmt"
 
 	"github.com/gdamore/tcell/v3"
-	"github.com/hatus/cli-kit/canvas"
-	"github.com/hatus/cli-kit/tui"
+	"github.com/hatus/go-libs/tui"
+	"github.com/hatus/go-libs/tui/canvas"
 )
 
 // Estilos do fim de partida.
@@ -25,7 +25,7 @@ func PauseBox(canvas canvas.Canvas, area tui.Area, byFocus bool) {
 	if byFocus {
 		title, info = "Sem foco", []tui.Row{tui.Say("Volte ao terminal para continuar.")}
 	}
-	tui.Dialog{Title: title, TitleStyle: tui.Title, Sections: [][]tui.Row{
+	tui.Dialog{Title: title, TitleStyle: tui.Title(), Sections: [][]tui.Row{
 		info, {
 			tui.Action("p/<space>", "Voltar"),
 			{Key: "c", Text: "Configurações", Short: "Config", Style: tcell.StyleDefault},
@@ -47,7 +47,7 @@ func CountdownBox(canvas canvas.Canvas, area tui.Area, seconds int, starting boo
 // HelpBox mostra os atalhos em duas colunas. No menor terminal (22x12) toma a
 // tela toda, menos a última linha, e o rodapé continua à vista.
 func HelpBox(canvas canvas.Canvas, area tui.Area) {
-	tui.Dialog{Title: "Atalhos", TitleStyle: tui.Title, Sections: [][]tui.Row{{
+	tui.Dialog{Title: "Atalhos", TitleStyle: tui.Title(), Sections: [][]tui.Row{{
 		tui.Action("↑↓←→", "mover"), tui.Action("wasd", "mover"), tui.Action("hjkl", "mover"),
 		tui.Action("p/<space>", "pausa"), tui.Action("P", "só pausa"), tui.Action("c", "config"),
 		tui.Action("q", "sair"), tui.Action("Ctrl+C", "sai já"), tui.Action("?/Esc", "fecha"),
@@ -67,7 +67,7 @@ func QuitBox(canvas canvas.Canvas, area tui.Area, score int, canSave bool) {
 	default:
 		info = []tui.Row{tui.Say(fmt.Sprintf("%d pontos serão salvos.", score))}
 	}
-	tui.Dialog{Title: "Sair?", TitleStyle: tui.Title, Sections: [][]tui.Row{
+	tui.Dialog{Title: "Sair?", TitleStyle: tui.Title(), Sections: [][]tui.Row{
 		info, {tui.Action("Enter", "Sair"), tui.Action("Esc", "Voltar"), tui.Action("p/<space>", "Voltar")},
 	}}.Draw(canvas, area)
 }
@@ -86,7 +86,7 @@ type Result struct {
 func GameOver(canvas canvas.Canvas, area tui.Area, result Result) {
 	_, rows := canvas.Size()
 	if rows < 4 || area.Cols(canvas) < 4 {
-		canvas.Text(0, 0, "r q", tui.Dim)
+		canvas.Text(0, 0, "r q", tui.Dim())
 		return
 	}
 	if !result.Won {
@@ -103,7 +103,7 @@ func GameOver(canvas canvas.Canvas, area tui.Area, result Result) {
 func (r Result) summary() []tui.Row {
 	rows := []tui.Row{tui.Say(fmt.Sprintf("Pontos %d", r.Score))}
 	if r.NewBest {
-		rows = append(rows, tui.Row{Text: "Novo recorde!", Style: tui.Title})
+		rows = append(rows, tui.Row{Text: "Novo recorde!", Style: tui.Title()})
 	}
 	return rows
 }

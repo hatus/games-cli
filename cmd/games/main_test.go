@@ -13,12 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hatus/go-libs/tui/screentest"
+
 	"github.com/gdamore/tcell/v3"
 	"github.com/gdamore/tcell/v3/vt"
 
 	"github.com/hatus/games-cli/internal/game"
 	"github.com/hatus/games-cli/internal/score"
-	"github.com/hatus/games-cli/internal/snapshot"
 )
 
 // result é o que um comando devolveu.
@@ -338,7 +339,7 @@ func TestSignalEndsGameWithCode(t *testing.T) {
 }
 
 func TestMenuPlaysAGameAndComesBack(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	testRig := newRig(t)
 	testRig.withTerminal()
 	done := make(chan result)
@@ -371,7 +372,7 @@ func TestMenuPlaysAGameAndComesBack(t *testing.T) {
 // Sem SIGHUP, a leitura do tty falhando no meio da partida (EOF) tem de fechar o
 // menu também: o tcell entrega um único EventError e o menu esperaria para sempre.
 func TestMenuClosesWhenTheTerminalIsGone(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	testRig := newRig(t)
 	testRig.withTerminal()
 	done := make(chan result)
@@ -550,7 +551,7 @@ func TestBackupAndRestoreStripControlCharsFromPaths(t *testing.T) {
 
 // A tela descarta os caracteres de controle do texto que os jogos desenham.
 func TestScreenDropsControlChars(t *testing.T) {
-	snapshot.Env(t)
+	screentest.Env(t)
 	screen, err := tcell.NewTerminfoScreenFromTty(vt.NewMockTerm(vt.MockOptSize{X: 80, Y: 24}), screenOptions...)
 	if err != nil {
 		t.Fatal(err)

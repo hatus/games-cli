@@ -1,44 +1,44 @@
-// Package input são os eventos dos jogos: os do cli-kit, mais a pausa por P, a
+// Package input são os eventos dos jogos: os do go-libs/tui/input, mais a pausa por P, a
 // ajuda por ? e os de quem digita texto.
 package input
 
 import (
 	"github.com/gdamore/tcell/v3"
-	kit "github.com/hatus/cli-kit/input"
+	lib "github.com/hatus/go-libs/tui/input"
 )
 
 // Kind é o que o jogador fez.
-type Kind = kit.Kind
+type Kind = lib.Kind
 
 // Event é um evento do jogo.
-type Event = kit.Event
+type Event = lib.Event
 
-// Eventos que o cli-kit já traduz.
+// Eventos que o go-libs já traduz.
 const (
-	Up          = kit.Up
-	Down        = kit.Down
-	Left        = kit.Left
-	Right       = kit.Right
-	PauseToggle = kit.PauseToggle
-	Quit        = kit.Quit
-	Interrupt   = kit.Interrupt
-	Restart     = kit.Restart
-	Enter       = kit.Enter
-	Esc         = kit.Esc
-	FocusIn     = kit.FocusIn
-	FocusOut    = kit.FocusOut
-	Char        = kit.Char
-	EOF         = kit.EOF
-	Settings    = kit.Settings
-	PageUp      = kit.PageUp
-	PageDown    = kit.PageDown
-	Home        = kit.Home
-	End         = kit.End
+	Up          = lib.Up
+	Down        = lib.Down
+	Left        = lib.Left
+	Right       = lib.Right
+	PauseToggle = lib.PauseToggle
+	Quit        = lib.Quit
+	Interrupt   = lib.Interrupt
+	Restart     = lib.Restart
+	Enter       = lib.Enter
+	Esc         = lib.Esc
+	FocusIn     = lib.FocusIn
+	FocusOut    = lib.FocusOut
+	Char        = lib.Char
+	EOF         = lib.EOF
+	Settings    = lib.Settings
+	PageUp      = lib.PageUp
+	PageDown    = lib.PageDown
+	Home        = lib.Home
+	End         = lib.End
 )
 
 // Eventos só dos jogos.
 const (
-	Pause Kind = kit.Custom + iota // P: só pausa
+	Pause Kind = lib.Custom + iota // P: só pausa
 	Help                           // ?
 
 	// só no Typing, para quem digita texto
@@ -58,7 +58,7 @@ var (
 )
 
 func gameRunes() map[rune]Kind {
-	keys := kit.DefaultRunes()
+	keys := lib.DefaultRunes()
 	keys['P'] = Pause
 	keys['?'] = Help
 	return keys
@@ -73,11 +73,11 @@ func pieceRunes() map[rune]Kind {
 // Translate diz que evento do jogo é event; falso quando o jogo o ignora. Um event
 // nil é o canal de eventos fechado.
 func Translate(event tcell.Event) (Event, bool) {
-	return kit.TranslateWith(event, runes)
+	return lib.TranslateWith(event, runes)
 }
 
 // Placing é o Translate de quem posiciona peças: o espaço vem como Place, e não
 // como a pausa, para o p não soltar uma peça.
 func Placing(event tcell.Event) (Event, bool) {
-	return kit.TranslateWith(event, placingRunes)
+	return lib.TranslateWith(event, placingRunes)
 }
