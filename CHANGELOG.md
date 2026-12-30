@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/hatus/games-cli/compare/v0.6.1...v0.6.2) (2026-12-30)
+
+
+### Correções
+
+* inclui os avisos de licença de terceiros nos pacotes ([#25](https://github.com/hatus/games-cli/issues/25)) ([e8a87cc](https://github.com/hatus/games-cli/commit/e8a87cc4143a813c20b051e0dedfd71e80127f81))
+
 ## [0.6.1](https://github.com/hatus/games-cli/compare/v0.6.0...v0.6.1) (2026-12-29)
 
 
