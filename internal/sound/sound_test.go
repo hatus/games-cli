@@ -6,14 +6,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	kit "github.com/hatus/go-libs/sound"
+	soundlib "github.com/hatus/go-libs/sound"
 )
 
 // Ligado toca no volume do sistema; desligado, mudo.
-func TestKitOptions(t *testing.T) {
-	for enabled, want := range map[bool]int{true: kit.SystemVolume, false: 0} {
+func TestLibOptions(t *testing.T) {
+	for enabled, want := range map[bool]int{true: soundlib.SystemVolume, false: 0} {
 		warned := ""
-		got := kitOptions(Options{Enabled: enabled, Dir: "/s", Warn: func(text string) { warned = text }})
+		got := libOptions(Options{Enabled: enabled, Dir: "/s", Warn: func(text string) { warned = text }})
 		got.Warn("x")
 		if warned != "x" {
 			t.Errorf("ligado=%v: aviso não repassado", enabled)

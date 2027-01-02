@@ -3,12 +3,12 @@ package sound
 import (
 	"fmt"
 
-	kit "github.com/hatus/go-libs/sound"
+	soundlib "github.com/hatus/go-libs/sound"
 )
 
 // Effect é o nome de um som: o arquivo é <dir>/<effect>.wav. Os arquivos vêm de
 // scripts/sounds.
-type Effect = kit.Effect
+type Effect = soundlib.Effect
 
 // Sons que os jogos usam.
 const (
