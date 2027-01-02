@@ -4,7 +4,7 @@ package sound
 import (
 	"time"
 
-	kit "github.com/hatus/go-libs/sound"
+	soundlib "github.com/hatus/go-libs/sound"
 )
 
 const soundFailed = "não foi possível reproduzir o som do jogo"
@@ -18,15 +18,15 @@ type Options struct {
 }
 
 // Player toca os sons. Só a goroutine do jogo o usa.
-type Player struct{ player *kit.Player }
+type Player struct{ player *soundlib.Player }
 
 // New cria o som da partida.
 func New(opts Options) *Player {
-	return &Player{player: kit.New(kitOptions(opts))}
+	return &Player{player: soundlib.New(libOptions(opts))}
 }
 
-func kitOptions(opts Options) kit.Options {
-	return kit.Options{
+func libOptions(opts Options) soundlib.Options {
+	return soundlib.Options{
 		Dir: opts.Dir, Volume: volume(opts.Enabled), FailureMessage: soundFailed,
 		Beep: opts.Beep, Warn: opts.Warn,
 	}
@@ -35,7 +35,7 @@ func kitOptions(opts Options) kit.Options {
 // volume traduz o liga e desliga dos jogos: ligado toca no volume do sistema.
 func volume(enabled bool) int {
 	if enabled {
-		return kit.SystemVolume
+		return soundlib.SystemVolume
 	}
 	return 0
 }
